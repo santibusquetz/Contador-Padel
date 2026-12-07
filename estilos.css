@@ -223,7 +223,6 @@ textarea {
   min-height: 44px;
 }
 
-/* Marcador en vivo */
 .marcador-box {
   background: var(--surface);
   border: 2px solid var(--border);
@@ -246,11 +245,19 @@ textarea {
 .alerta-cambio-lado {
   background: var(--warning);
   color: #ffffff;
-  padding: 8px 12px;
+  padding: 10px 12px;
   border-radius: 10px;
   font-weight: 800;
   text-align: center;
   margin-bottom: 10px;
+}
+
+.cartel-decision {
+  background: var(--surface-2);
+  border: 2px solid var(--accent);
+  padding: 12px;
+  border-radius: 12px;
+  margin-bottom: 12px;
 }
 
 .tabla-marcador {
@@ -316,7 +323,7 @@ textarea {
 }
 
 .simbolo-pareja {
-  font-size: 1.4rem;
+  font-size: 1.35rem;
   background: rgba(0, 0, 0, 0.28);
   padding: 4px 10px;
   border-radius: 999px;
@@ -329,36 +336,20 @@ textarea {
   margin-bottom: 12px;
 }
 
-.detalle-punto-box {
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 12px;
-  margin-bottom: 12px;
-}
-
-.chips-grupo {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 6px;
-}
-
-.chip-btn {
-  padding: 8px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
+.panel-detallado-asistente {
   background: var(--surface);
-  color: var(--text);
-  font-size: 0.88rem;
-  font-weight: 700;
-  cursor: pointer;
+  border: 2px solid var(--accent);
+  border-radius: 14px;
+  padding: 14px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow);
 }
 
-.chip-btn.seleccionado {
-  background: var(--accent);
-  color: var(--accent-text);
-  border-color: var(--accent);
+.opciones-detallado-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+  margin-top: 10px;
 }
 
 .modal-backdrop {
@@ -395,4 +386,13 @@ textarea {
   border-left: 4px solid var(--accent);
   margin-bottom: 12px;
   font-size: 0.9rem;
+}
+
+.banner-error {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(185, 28, 28, 0.15);
+  border-left: 4px solid var(--danger);
+  margin-bottom: 12px;
+  font-size: 0.92rem;
 }

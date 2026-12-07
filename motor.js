@@ -2,6 +2,7 @@
   "use strict";
 
   const TIPOS_PUNTO = ["winner", "error_no_forzado", "error_forzado", "otro"];
+  const VARIANTES_WINNER = ["por_tres", "por_cuatro"];
 
   const ESTADOS_PARTIDO = [
     "en_curso",
@@ -66,6 +67,7 @@
     return {
       nombrePlantilla: "Oficial",
       cantidadSets: 3,
+      alLlegarAMayoriaDeSets: "preguntar", // "preguntar" | "terminar" | "seguir"
       usarSuperTieBreakUltimoSet: false,
       limiteMinutos: null,
       setPorDefecto: reglasPorDefectoSet(),
@@ -96,12 +98,20 @@
         : null;
     const merged = fusionarReglasSet(base, especificas);
 
-    const esUltimoSet =
-      typeof reglasPartido.cantidadSets === "number" &&
-      reglasPartido.cantidadSets > 0 &&
-      numeroSet === reglasPartido.cantidadSets;
+    const cantidadPrevista =
+      typeof reglasPartido.cantidadSets === "number" && reglasPartido.cantidadSets > 0
+        ? reglasPartido.cantidadSets
+        : 3;
 
-    if (esUltimoSet && reglasPartido.usarSuperTieBreakUltimoSet) {
+    // Los sets extra jugados después de la cantidad prevista usan las reglas por defecto del set
+    // y nunca el súper tie-break reservado al último set previsto.
+    if (numeroSet > cantidadPrevista) {
+      merged.superTieBreak.activo = Boolean(base.superTieBreak && base.superTieBreak.activo);
+      return merged;
+    }
+
+    const esUltimoSetPrevisto = numeroSet === cantidadPrevista;
+    if (esUltimoSetPrevisto && reglasPartido.usarSuperTieBreakUltimoSet) {
       merged.superTieBreak.activo = true;
     }
     return merged;
@@ -115,6 +125,11 @@
         ? Math.floor(src.cantidadSets)
         : base.cantidadSets;
 
+    const opcionesMayoria = ["preguntar", "terminar", "seguir"];
+    const alLlegarAMayoriaDeSets = opcionesMayoria.includes(src.alLlegarAMayoriaDeSets)
+      ? src.alLlegarAMayoriaDeSets
+      : "preguntar";
+
     const setPorDefecto = fusionarReglasSet(base.setPorDefecto, src.setPorDefecto);
     const sets = [];
     for (let i = 1; i <= cantidadSets; i++) {
@@ -125,6 +140,7 @@
     return {
       nombrePlantilla: src.nombrePlantilla || "Personalizada",
       cantidadSets,
+      alLlegarAMayoriaDeSets,
       usarSuperTieBreakUltimoSet: Boolean(src.usarSuperTieBreakUltimoSet),
       limiteMinutos:
         typeof src.limiteMinutos === "number" && src.limiteMinutos > 0
@@ -317,6 +333,34 @@
     return rotacion[idx];
   }
 
+  function normalizarVariante(tipoJugada, variante) {
+    if (tipoJugada !== "winner") return null;
+    if (VARIANTES_WINNER.includes(variante)) return variante;
+    return null;
+  }
+
+  function esEventoReversible(tipoEvento) {
+    return (
+      tipoEvento === "punto" ||
+      tipoEvento === "cierre_set" ||
+      tipoEvento === "cierre_partido" ||
+      tipoEvento === "decision_mayoria_sets" ||
+      tipoEvento === "cambiar_sacador"
+    );
+  }
+
+  function ultimoEstadoControlObjetivo(eventos, objetivoId) {
+    for (let i = eventos.length - 1; i >= 0; i--) {
+      const ev = eventos[i];
+      if (ev.objetivoEventoId === objetivoId) {
+        if (ev.tipoEvento === "deshacer" || ev.tipoEvento === "rehacer") {
+          return ev.tipoEvento;
+        }
+      }
+    }
+    return null;
+  }
+
   function calcularMapaEventosActivos(eventos) {
     const activosPorId = new Map();
     const correccionesPorEventoId = new Map();
@@ -324,11 +368,7 @@
 
     for (let i = 0; i < eventos.length; i++) {
       const ev = eventos[i];
-      if (
-        ev.tipoEvento === "punto" ||
-        ev.tipoEvento === "cierre_set" ||
-        ev.tipoEvento === "cierre_partido"
-      ) {
+      if (esEventoReversible(ev.tipoEvento)) {
         activosPorId.set(ev.id, {
           evento: ev,
           activo: true,
@@ -365,11 +405,27 @@
     return { activosPorId, correccionesPorEventoId };
   }
 
+  function construirMapaCambiosSacador(eventos, activosPorId) {
+    // Mapea "setNumero:gameNumero" -> ultimo evento cambiar_sacador activo que rige desde ese game
+    const mapa = new Map();
+    for (const ev of eventos) {
+      if (ev.tipoEvento === "cambiar_sacador") {
+        const est = activosPorId.get(ev.id);
+        if (!est || !est.activo) continue;
+        const clave = ev.setNumero + ":" + ev.gameNumero;
+        mapa.set(clave, ev);
+      }
+    }
+    return mapa;
+  }
+
   function reproducirPartido(partidoEntrada) {
     const p = clonar(partidoEntrada);
     const eventos = Array.isArray(p.eventos) ? p.eventos : [];
     const { activosPorId, correccionesPorEventoId } = calcularMapaEventosActivos(eventos);
+    const mapaCambiosSacador = construirMapaCambiosSacador(eventos, activosPorId);
 
+    let rotacionActual = p.rotacionSaque.slice();
     let indiceRotacionGlobal = 0;
     let numeroSetActual = 1;
     let numeroGameEnSet = 1;
@@ -398,7 +454,7 @@
       gameNumero: 1,
       esTieBreak: false,
       esSuperTieBreak: false,
-      sacadorInicialId: p.rotacionSaque[indiceRotacionGlobal % p.rotacionSaque.length],
+      sacadorInicialId: rotacionActual[0],
       puntos: [],
       ganador: null,
       incompleto: false
@@ -411,9 +467,24 @@
     let ganadorPartido = null;
     let observacionesCierre = "";
     let setEmpujadoPorCierrePartido = null;
+    let pendienteDecisionMayoriaSets = null;
+    let yaEligioSeguirMayoria = false;
+
+    function aplicarCambioSacadorSiCorresponde(setNum, gameNum) {
+      const clave = setNum + ":" + gameNum;
+      if (mapaCambiosSacador.has(clave)) {
+        const evCambio = mapaCambiosSacador.get(clave);
+        if (Array.isArray(evCambio.ordenSaque) && evCambio.ordenSaque.length === 4) {
+          rotacionActual = evCambio.ordenSaque.slice();
+          // El primer elemento de ordenSaque es quien saca al inicio de este game
+          indiceRotacionGlobal = 0;
+        }
+      }
+    }
 
     function iniciarNuevoGame(esTB, esSTB) {
-      const sacadorId = p.rotacionSaque[indiceRotacionGlobal % p.rotacionSaque.length];
+      aplicarCambioSacadorSiCorresponde(numeroSetActual, numeroGameEnSet);
+      const sacadorId = rotacionActual[indiceRotacionGlobal % rotacionActual.length];
       gameEnCurso = {
         setNumero: numeroSetActual,
         gameNumero: numeroGameEnSet,
@@ -428,7 +499,7 @@
       ptsGameB = 0;
       puntosEnTB = 0;
       if (esTB || esSTB) {
-        indiceSacadorInicioTB = indiceRotacionGlobal % p.rotacionSaque.length;
+        indiceSacadorInicioTB = indiceRotacionGlobal % rotacionActual.length;
       }
     }
 
@@ -492,11 +563,22 @@
       const setsGanadosA = setsHistorial.filter((s) => s.ganador === "pareja_A").length;
       const setsGanadosB = setsHistorial.filter((s) => s.ganador === "pareja_B").length;
       const mayoriaSets = Math.floor(p.reglasActuales.cantidadSets / 2) + 1;
+      const politicaMayoria = p.reglasActuales.alLlegarAMayoriaDeSets || "preguntar";
 
       if (!esManual && (setsGanadosA >= mayoriaSets || setsGanadosB >= mayoriaSets)) {
-        ganadorPartido = setsGanadosA >= mayoriaSets ? "pareja_A" : "pareja_B";
-        estadoPartido = "completado";
-        motivoCierrePartido = "normal";
+        const posibleGanador = setsGanadosA >= mayoriaSets ? "pareja_A" : "pareja_B";
+        if (politicaMayoria === "terminar") {
+          ganadorPartido = posibleGanador;
+          estadoPartido = "completado";
+          motivoCierrePartido = "normal";
+        } else if (politicaMayoria === "preguntar" && !yaEligioSeguirMayoria) {
+          pendienteDecisionMayoriaSets = {
+            ganadorSugerido: posibleGanador,
+            setsGanadosA,
+            setsGanadosB,
+            mayoriaSets
+          };
+        }
       }
 
       if (estadoPartido === "en_curso") {
@@ -522,9 +604,10 @@
     }
 
     const reglasSet1 = obtenerReglasDeSet(p.reglasActuales, 1);
-    if (reglasSet1.superTieBreak && reglasSet1.superTieBreak.activo) {
-      iniciarNuevoGame(true, true);
-    }
+    iniciarNuevoGame(
+      Boolean(reglasSet1.superTieBreak && reglasSet1.superTieBreak.activo),
+      Boolean(reglasSet1.superTieBreak && reglasSet1.superTieBreak.activo)
+    );
 
     for (const ev of eventos) {
       if (ev.tipoEvento === "punto") {
@@ -538,6 +621,9 @@
           corr && "jugadorId" in corr ? corr.jugadorId : ev.jugadorId || null;
         const tipoJugada =
           corr && "tipoJugada" in corr ? corr.tipoJugada : ev.tipoJugada || null;
+        const varianteCruda =
+          corr && "variante" in corr ? corr.variante : ev.variante || null;
+        const variante = normalizarVariante(tipoJugada, varianteCruda);
 
         if (estadoPartido !== "en_curso") {
           avisos.push({
@@ -557,7 +643,7 @@
         if (esTB || esSTB) {
           puntosEnTB += 1;
           sacadorId = sacadorEnTieBreak(
-            p.rotacionSaque,
+            rotacionActual,
             indiceSacadorInicioTB,
             puntosEnTB,
             tbCfg
@@ -640,6 +726,7 @@
           ganadorPareja: ganadorPunto,
           jugadorId,
           tipoJugada,
+          variante,
           sacadorId,
           parejaSacadora,
           esSaque,
@@ -656,7 +743,8 @@
               ? {
                   ganadorPareja: ev.ganadorPareja,
                   jugadorId: ev.jugadorId || null,
-                  tipoJugada: ev.tipoJugada || null
+                  tipoJugada: ev.tipoJugada || null,
+                  variante: ev.variante || null
                 }
               : null
           }
@@ -678,6 +766,26 @@
             registroPunto.cambioDeLadoDespues = true;
           }
         }
+      } else if (ev.tipoEvento === "decision_mayoria_sets") {
+        const estadoEv = activosPorId.get(ev.id);
+        if (!estadoEv || !estadoEv.activo) continue;
+        pendienteDecisionMayoriaSets = null;
+        if (ev.decision === "terminar") {
+          const sA = setsHistorial.filter((s) => s.ganador === "pareja_A").length;
+          const sB = setsHistorial.filter((s) => s.ganador === "pareja_B").length;
+          ganadorPartido =
+            ev.ganadorPartido !== undefined
+              ? ev.ganadorPartido
+              : sA > sB
+              ? "pareja_A"
+              : sB > sA
+              ? "pareja_B"
+              : null;
+          estadoPartido = "completado";
+          motivoCierrePartido = "normal";
+        } else if (ev.decision === "seguir") {
+          yaEligioSeguirMayoria = true;
+        }
       } else if (ev.tipoEvento === "cierre_set") {
         const estadoEv = activosPorId.get(ev.id);
         if (!estadoEv || !estadoEv.activo) continue;
@@ -693,17 +801,18 @@
         const estadoEv = activosPorId.get(ev.id);
         if (!estadoEv || !estadoEv.activo) continue;
 
+        pendienteDecisionMayoriaSets = null;
         estadoPartido = ev.estadoPartido || "finalizado_anticipadamente";
         motivoCierrePartido = ev.motivo || "otro";
         observacionesCierre = ev.observaciones || "";
         if (ev.ganadorPartido !== undefined) {
           ganadorPartido = ev.ganadorPartido;
         } else {
-          const sA = setsHistorial.filter((s) => s.ganador === "pareja_A").length;
-          const sB = setsHistorial.filter((s) => s.ganador === "pareja_B").length;
-          if (sA > sB) ganadorPartido = "pareja_A";
-          else if (sB > sA) ganadorPartido = "pareja_B";
-          else ganadorPartido = null;
+          ganadorPartido = sugerirGanadorPorSetsYGames(
+            setsHistorial,
+            estadoPartido === "en_curso" ? gamesA : 0,
+            estadoPartido === "en_curso" ? gamesB : 0
+          );
         }
 
         const copiaSetCurso = clonar(setEnCurso);
@@ -777,7 +886,7 @@
     const setsGanadosA = setsHistorial.filter((s) => s.ganador === "pareja_A").length;
     const setsGanadosB = setsHistorial.filter((s) => s.ganador === "pareja_B").length;
 
-    const sacadorActualId = p.rotacionSaque[indiceRotacionGlobal % p.rotacionSaque.length];
+    const sacadorActualId = rotacionActual[indiceRotacionGlobal % rotacionActual.length];
     const parejaSacadoraActual = parejaDeJugador(p, sacadorActualId);
     const parejaRestadoraActual = parejaSacadoraActual
       ? parejaContraria(parejaSacadoraActual)
@@ -788,10 +897,38 @@
       Boolean(reglasActualesSet.cambiosDeLadoEnGamesImpares) &&
       (gamesA + gamesB) % 2 === 1;
 
+    // Detectar si terminó el 1er game del set 1 y todavía no se eligió quién saca de la pareja rival en el 2do game
+    const yaSeEligioGame2 = mapaCambiosSacador.has("1:2");
+    const pendienteElegirSacadorGame2 =
+      estadoPartido === "en_curso" &&
+      numeroSetActual === 1 &&
+      numeroGameEnSet === 2 &&
+      gameEnCurso.puntos.length === 0 &&
+      !yaSeEligioGame2;
+
+    // Detectar inicio de un set nuevo (set >= 2, game 1 sin puntos y sin cambio_sacador ya aplicado en este set:1)
+    const yaSeEligioInicioSet = mapaCambiosSacador.has(numeroSetActual + ":1");
+    const pendienteCambioSaqueNuevoSet =
+      estadoPartido === "en_curso" &&
+      numeroSetActual >= 2 &&
+      numeroGameEnSet === 1 &&
+      gameEnCurso.puntos.length === 0 &&
+      !yaSeEligioInicioSet;
+
     p.estado = estadoPartido;
     p.motivoCierre = motivoCierrePartido;
     p.observacionesCierre = observacionesCierre;
     p.ganador = ganadorPartido;
+    p.rotacionSaqueActual = rotacionActual.slice();
+    p.pendienteDecisionMayoriaSets = pendienteDecisionMayoriaSets;
+    p.pendienteElegirSacadorGame2 = pendienteElegirSacadorGame2;
+    p.pendienteCambioSaqueNuevoSet = pendienteCambioSaqueNuevoSet;
+    p.ganadorSugeridoActual = sugerirGanadorPorSetsYGames(
+      setsHistorial,
+      estadoPartido === "en_curso" ? gamesA : 0,
+      estadoPartido === "en_curso" ? gamesB : 0
+    );
+
     p.marcador = {
       setActual: numeroSetActual,
       gameActual: numeroGameEnSet,
@@ -828,6 +965,21 @@
     return p;
   }
 
+  function sugerirGanadorPorSetsYGames(setsHistorial, gamesCursoA, gamesCursoB) {
+    const sA = setsHistorial.filter((s) => s.ganador === "pareja_A").length;
+    const sB = setsHistorial.filter((s) => s.ganador === "pareja_B").length;
+    if (sA > sB) return "pareja_A";
+    if (sB > sA) return "pareja_B";
+
+    const gA =
+      setsHistorial.reduce((acc, s) => acc + (s.gamesA || 0), 0) + (gamesCursoA || 0);
+    const gB =
+      setsHistorial.reduce((acc, s) => acc + (s.gamesB || 0), 0) + (gamesCursoB || 0);
+    if (gA > gB) return "pareja_A";
+    if (gB > gA) return "pareja_B";
+    return null;
+  }
+
   function registrarPunto(partido, datosPunto) {
     const p = clonar(partido);
     const info = datosPunto || {};
@@ -838,15 +990,149 @@
         mensaje: "Tipo de jugada fuera de lista estándar: " + info.tipoJugada
       });
     }
+    const tipo = info.tipoJugada || null;
+    const variante = normalizarVariante(tipo, info.variante || null);
+
     p.eventos.push({
       id: crearId("ev_pt"),
       tipoEvento: "punto",
       timestamp: new Date().toISOString(),
       ganadorPareja: info.ganadorPareja,
       jugadorId: info.jugadorId || null,
-      tipoJugada: info.tipoJugada || null
+      tipoJugada: tipo,
+      variante
     });
     return reproducirPartido(p);
+  }
+
+  function registrarDecisionMayoriaSets(partido, opciones) {
+    const p = clonar(partido);
+    const opt = opciones || {};
+    const decision = opt.decision === "seguir" ? "seguir" : "terminar";
+    p.eventos.push({
+      id: crearId("ev_may"),
+      tipoEvento: "decision_mayoria_sets",
+      timestamp: new Date().toISOString(),
+      decision,
+      ganadorPartido: opt.ganadorPartido
+    });
+    return reproducirPartido(p);
+  }
+
+  function cambiarSacador(partido, opciones) {
+    const p = reproducirPartido(partido);
+    const opt = opciones || {};
+    const setNumero =
+      typeof opt.setNumero === "number" && opt.setNumero >= 1
+        ? opt.setNumero
+        : p.marcador.setActual;
+    const gameNumero =
+      typeof opt.gameNumero === "number" && opt.gameNumero >= 1
+        ? opt.gameNumero
+        : p.marcador.gameActual;
+
+    let orden = Array.isArray(opt.ordenSaque) && opt.ordenSaque.length === 4
+      ? opt.ordenSaque.slice()
+      : null;
+
+    if (!orden && opt.sacadorId) {
+      const base = p.rotacionSaqueActual || p.rotacionSaque;
+      const idx = base.indexOf(opt.sacadorId);
+      if (idx >= 0) {
+        orden = base.slice(idx).concat(base.slice(0, idx));
+      }
+    }
+
+    if (!orden || orden.length !== 4) {
+      return p;
+    }
+
+    p.eventos.push({
+      id: crearId("ev_saq"),
+      tipoEvento: "cambiar_sacador",
+      timestamp: new Date().toISOString(),
+      setNumero,
+      gameNumero,
+      ordenSaque: orden
+    });
+    return reproducirPartido(p);
+  }
+
+  function actualizarPuntosTieBreakEnVivo(partido, opciones) {
+    const p = reproducirPartido(partido);
+    const opt = opciones || {};
+    const setActualNum = p.marcador.setActual;
+    const gameActual = p.gameEnCurso;
+
+    const nuevoTB =
+      typeof opt.puntosMetaTB === "number" && opt.puntosMetaTB >= 1
+        ? Math.floor(opt.puntosMetaTB)
+        : null;
+    const nuevoSTB =
+      typeof opt.puntosMetaSTB === "number" && opt.puntosMetaSTB >= 1
+        ? Math.floor(opt.puntosMetaSTB)
+        : null;
+
+    // Si el tie-break o súper tie-break ya empezó en el game actual y el marcador ya alcanzó o superó el nuevo valor, rechazar
+    if (gameActual && (gameActual.esTieBreak || gameActual.esSuperTieBreak)) {
+      const maxPtsActual = Math.max(p.marcador.puntosGameA, p.marcador.puntosGameB);
+      const metaObjetivo = gameActual.esSuperTieBreak ? nuevoSTB : nuevoTB;
+      if (metaObjetivo !== null && maxPtsActual >= metaObjetivo) {
+        return {
+          ok: false,
+          motivo:
+            "El tie-break ya está en juego y el marcador actual (" +
+            p.marcador.puntosGameA +
+            "-" +
+            p.marcador.puntosGameB +
+            ") ya alcanzó o superó " +
+            metaObjetivo +
+            " puntos. Para no desordenar los puntos ya jugados, usá 'Cerrar set' manual.",
+          partido: p
+        };
+      }
+    }
+
+    const anterior = clonar(p.reglasActuales);
+    const actualizadas = clonar(p.reglasActuales);
+    const totalSetsConfig = Math.max(actualizadas.cantidadSets, setActualNum);
+
+    while (actualizadas.sets.length < totalSetsConfig) {
+      actualizadas.sets.push(clonar(actualizadas.setPorDefecto));
+    }
+
+    const hastaSet = opt.aplicarProximosSets ? totalSetsConfig : setActualNum;
+
+    for (let s = setActualNum; s <= hastaSet; s++) {
+      const idx = s - 1;
+      if (nuevoTB !== null) {
+        actualizadas.sets[idx].tieBreak.puntosMeta = nuevoTB;
+      }
+      if (nuevoSTB !== null) {
+        actualizadas.sets[idx].superTieBreak.puntosMeta = nuevoSTB;
+      }
+    }
+
+    if (opt.aplicarProximosSets) {
+      if (nuevoTB !== null) actualizadas.setPorDefecto.tieBreak.puntosMeta = nuevoTB;
+      if (nuevoSTB !== null) actualizadas.setPorDefecto.superTieBreak.puntosMeta = nuevoSTB;
+    }
+
+    p.cambiosReglas.push({
+      id: crearId("ev_reg"),
+      timestamp: new Date().toISOString(),
+      numeroSet: setActualNum,
+      aplicarProximosSets: Boolean(opt.aplicarProximosSets),
+      reglasAnteriores: anterior,
+      reglasNuevas: clonar(actualizadas)
+    });
+    p.reglasActuales = actualizadas;
+
+    return {
+      ok: true,
+      motivo: null,
+      partido: reproducirPartido(p)
+    };
   }
 
   function cerrarSetManual(partido, opciones) {
@@ -914,6 +1200,23 @@
     );
     const c = cambios || {};
 
+    const nuevoTipo =
+      c.tipoJugada !== undefined
+        ? c.tipoJugada
+        : original
+        ? original.tipoJugada || null
+        : null;
+
+    const varianteCruda =
+      c.variante !== undefined
+        ? c.variante
+        : original
+        ? original.variante || null
+        : null;
+
+    // Si se corrige a un tipo distinto de winner, la variante se borra
+    const nuevaVariante = normalizarVariante(nuevoTipo, varianteCruda);
+
     p.eventos.push({
       id: crearId("ev_corr"),
       tipoEvento: "corregir_punto",
@@ -923,7 +1226,8 @@
         ? {
             ganadorPareja: original.ganadorPareja,
             jugadorId: original.jugadorId || null,
-            tipoJugada: original.tipoJugada || null
+            tipoJugada: original.tipoJugada || null,
+            variante: original.variante || null
           }
         : null,
       ganadorPareja:
@@ -938,12 +1242,8 @@
           : original
           ? original.jugadorId || null
           : null,
-      tipoJugada:
-        c.tipoJugada !== undefined
-          ? c.tipoJugada
-          : original
-          ? original.tipoJugada || null
-          : null
+      tipoJugada: nuevoTipo,
+      variante: nuevaVariante
     });
 
     const recalculado = reproducirPartido(p);
@@ -954,26 +1254,6 @@
       objetivoEventoId: eventoPuntoId
     });
     return recalculado;
-  }
-
-  function esEventoReversible(tipoEvento) {
-    return (
-      tipoEvento === "punto" ||
-      tipoEvento === "cierre_set" ||
-      tipoEvento === "cierre_partido"
-    );
-  }
-
-  function ultimoEstadoControlObjetivo(eventos, objetivoId) {
-    for (let i = eventos.length - 1; i >= 0; i--) {
-      const ev = eventos[i];
-      if (ev.objetivoEventoId === objetivoId) {
-        if (ev.tipoEvento === "deshacer" || ev.tipoEvento === "rehacer") {
-          return ev.tipoEvento;
-        }
-      }
-    }
-    return null;
   }
 
   function deshacerUltimoEvento(partido) {
@@ -1050,15 +1330,47 @@
     return reproducirPartido(p);
   }
 
+  function calcularResumenWinnersPorJugador(partido) {
+    const p = reproducirPartido(partido);
+    const res = {};
+    for (const j of p.jugadores) {
+      res[j.id] = {
+        jugadorId: j.id,
+        nombre: j.nombre,
+        winnersTotales: 0,
+        porTres: 0,
+        porCuatro: 0,
+        erroresNoForzados: 0,
+        erroresForzados: 0,
+        puntosClasificados: 0
+      };
+    }
+    for (const pt of p.puntosCalculados) {
+      if (pt.jugadorId && res[pt.jugadorId]) {
+        if (pt.tipoJugada) res[pt.jugadorId].puntosClasificados += 1;
+        if (pt.tipoJugada === "winner") {
+          res[pt.jugadorId].winnersTotales += 1;
+          if (pt.variante === "por_tres") res[pt.jugadorId].porTres += 1;
+          if (pt.variante === "por_cuatro") res[pt.jugadorId].porCuatro += 1;
+        } else if (pt.tipoJugada === "error_no_forzado") {
+          res[pt.jugadorId].erroresNoForzados += 1;
+        } else if (pt.tipoJugada === "error_forzado") {
+          res[pt.jugadorId].erroresForzados += 1;
+        }
+      }
+    }
+    return res;
+  }
+
   function exportarPartidoJSON(partido) {
     const p = reproducirPartido(partido);
     const payload = {
-      esquemaVersion: "1.0.2-fase1",
+      esquemaVersion: "1.1.0-fase2.1",
       exportadoEn: new Date().toISOString(),
       partido: p,
       diccionarioCampos: {
-        eventos: "Lista cronológica única de puntos, cierres manuales, correcciones, reanudaciones y deshacer/rehacer.",
-        puntosCalculados: "Secuencia de puntos activos con marcadorAntes, marcadorDespues, saque y marcas.",
+        eventos: "Lista cronológica única de puntos, cierres manuales, correcciones, cambios de sacador, decisiones de sets, reanudaciones y deshacer/rehacer.",
+        puntosCalculados: "Secuencia de puntos activos con marcadorAntes, marcadorDespues, tipoJugada, variante (por_tres, por_cuatro o null), saque y marcas.",
         marcas: "break (punto de break), oro (punto de oro), decisivo (punto clave/tie-break), corregido (si tuvo corrección)."
       }
     };
@@ -1085,6 +1397,7 @@
         "ganador_pareja",
         "jugador_id",
         "tipo_jugada",
+        "variante",
         "sacador_id",
         "es_saque",
         "break",
@@ -1107,6 +1420,7 @@
           pt.ganadorPareja,
           pt.jugadorId || "",
           pt.tipoJugada || "",
+          pt.variante || "",
           pt.sacadorId || "",
           pt.esSaque ? "si" : "no",
           pt.marcas.break ? "si" : "no",
@@ -1122,6 +1436,7 @@
 
   const MotorPadel = {
     TIPOS_PUNTO,
+    VARIANTES_WINNER,
     ESTADOS_PARTIDO,
     MOTIVOS_CIERRE_PARTIDO,
     reglasPorDefectoSet,
@@ -1132,6 +1447,9 @@
     crearPartido,
     reproducirPartido,
     registrarPunto,
+    registrarDecisionMayoriaSets,
+    cambiarSacador,
+    actualizarPuntosTieBreakEnVivo,
     cerrarSetManual,
     revertirCierreSet,
     finalizarPartido,
@@ -1141,6 +1459,7 @@
     rehacerEvento,
     puedeRehacer,
     actualizarReglasEnCurso,
+    calcularResumenWinnersPorJugador,
     exportarPartidoJSON,
     importarPartidoJSON,
     exportarPuntosCSV

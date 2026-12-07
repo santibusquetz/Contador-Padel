@@ -116,6 +116,14 @@
             <input type="number" id="cantidadSetsInput" min="1" max="9" value="3" />
           </div>
           <div class="campo">
+            <label for="alLlegarMayoriaSelect">Al llegar a la mayoría de sets</label>
+            <select id="alLlegarMayoriaSelect">
+              <option value="preguntar" selected>Preguntar si terminar o seguir</option>
+              <option value="terminar">Terminar automáticamente</option>
+              <option value="seguir">Seguir jugando siempre</option>
+            </select>
+          </div>
+          <div class="campo">
             <label for="gamesParaGanarInput">Games para ganar set</label>
             <input type="number" id="gamesParaGanarInput" min="1" max="20" value="6" />
           </div>
@@ -230,6 +238,30 @@
       </div>
 
       <div id="contenidoPartidoVivo" style="display:none;">
+        <!-- CARTEL DECISIÓN MAYORÍA DE SETS -->
+        <div id="cartelMayoriaSets" class="cartel-decision" style="display:none;">
+          <p id="textoMayoriaSets" style="margin-top:0; font-weight:800;"></p>
+          <div class="controles-secundarios" style="margin-bottom:0;">
+            <button type="button" id="btnMayoriaTerminar" class="btn btn-primario">Terminar el partido</button>
+            <button type="button" id="btnMayoriaSeguir" class="btn">Seguir jugando</button>
+          </div>
+        </div>
+
+        <!-- CARTEL ELEGIR SACADOR GAME 2 -->
+        <div id="cartelSacadorGame2" class="cartel-decision" style="display:none;">
+          <p style="margin-top:0; font-weight:800;">Terminó el primer game. ¿Quién saca ahora?</p>
+          <div id="botonesSacadorGame2" class="controles-secundarios" style="margin-bottom:0;"></div>
+        </div>
+
+        <!-- CARTEL INICIO SET NUEVO -->
+        <div id="cartelInicioSetNuevo" class="cartel-decision" style="display:none;">
+          <p id="textoInicioSetNuevo" style="margin-top:0; font-weight:800;"></p>
+          <div class="controles-secundarios" style="margin-bottom:0;">
+            <button type="button" id="btnCambiarSaqueSetNuevo" class="btn btn-primario">Elegir quién saca</button>
+            <button type="button" id="btnMantenerSaqueSetNuevo" class="btn">Seguir con la rotación</button>
+          </div>
+        </div>
+
         <div class="marcador-box">
           <div class="marcador-estado-top">
             <strong id="vivoTituloPartido">Partido</strong>
@@ -258,6 +290,25 @@
           <div id="vivoInfoSaque" class="muted" style="margin-top: 10px; font-weight: 700;"></div>
         </div>
 
+        <!-- ASISTENTE MODO DETALLADO (ANTES DE CONTAR EL PUNTO) -->
+        <div id="asistenteDetalladoBox" class="panel-detallado-asistente" style="display:none;">
+          <strong id="tituloAsistenteDetallado">¿Cómo se ganó el punto?</strong>
+          <div id="pasoTipoDetallado" class="opciones-detallado-grid">
+            <button type="button" class="btn" data-det-tipo="winner" data-det-var="">Winner</button>
+            <button type="button" class="btn" data-det-tipo="winner" data-det-var="por_tres">Por tres (x3)</button>
+            <button type="button" class="btn" data-det-tipo="winner" data-det-var="por_cuatro">Por cuatro (x4)</button>
+            <button type="button" class="btn" data-det-tipo="error_no_forzado" data-det-var="">Error no forzado</button>
+            <button type="button" class="btn" data-det-tipo="error_forzado" data-det-var="">Error forzado</button>
+            <button type="button" class="btn" data-det-tipo="otro" data-det-var="">Otro</button>
+            <button type="button" class="btn btn-primario" id="btnDetSinDetalle">Sin detalle</button>
+            <button type="button" class="btn btn-peligro" id="btnDetCancelar">Cancelar</button>
+          </div>
+          <div id="pasoJugadorDetallado" style="display:none; margin-top:10px;">
+            <p id="subtituloJugadorDetallado" class="muted" style="margin:0 0 8px 0; font-weight:700;"></p>
+            <div id="botonesJugadorDetallado" class="controles-secundarios" style="margin-bottom:0;"></div>
+          </div>
+        </div>
+
         <div class="botones-punto-grid">
           <button type="button" id="btnPuntoParejaA" class="btn-punto-pareja">
             <span class="simbolo-pareja">● PAREJA A</span>
@@ -276,37 +327,28 @@
           <button type="button" id="btnModoRegistro" class="btn">Modo: Rápido</button>
           <button type="button" id="btnDeshacer" class="btn">Deshacer</button>
           <button type="button" id="btnRehacer" class="btn">Rehacer</button>
+          <button type="button" id="btnEditarSacadorModal" class="btn">Editar sacador</button>
+          <button type="button" id="btnAjustesVivoModal" class="btn">Ajustes</button>
           <button type="button" id="btnCerrarSetModal" class="btn btn-advertencia">Cerrar set</button>
           <button type="button" id="btnFinalizarPartidoModal" class="btn btn-peligro">Finalizar partido</button>
-        </div>
-
-        <div id="panelDetallePunto" class="detalle-punto-box" style="display:none;">
-          <strong>Detalle del próximo punto (opcional):</strong>
-          <div class="campo" style="margin-top:8px;">
-            <label>Jugador</label>
-            <div id="chipsJugador" class="chips-grupo"></div>
-          </div>
-          <div class="campo">
-            <label>Tipo de jugada</label>
-            <div id="chipsTipo" class="chips-grupo"></div>
-          </div>
         </div>
       </div>
     </section>
 
-    <!-- OTRAS PANTALLAS (FASES POSTERIORES) -->
+    <!-- OTRAS PANTALLAS -->
     <section id="pantalla-historial" class="pantalla" style="display:none;">
       <div class="tarjeta">
         <h2>Historial (Fase 3)</h2>
-        <p class="muted">En esta fase se guardan automáticamente los partidos en tu dispositivo. El listado completo, filtros y papelera vienen en la Fase 3.</p>
+        <p class="muted">En esta fase se guardan automáticamente los partidos en tu dispositivo. El punto a punto, filtros y papelera vienen en la Fase 3.</p>
         <div id="listaBasicaPartidos"></div>
       </div>
     </section>
 
     <section id="pantalla-estadisticas" class="pantalla" style="display:none;">
       <div class="tarjeta">
-        <h2>Jugadores y estadísticas (Fase 4)</h2>
-        <p class="muted">Los puntos y eventos quedan guardados desde ahora para calcular estadísticas honestas en la Fase 4.</p>
+        <h2>Jugadores y estadísticas (vista previa winners)</h2>
+        <p class="muted">Las estadísticas completas vienen en la Fase 4. Acá ya podés ver los Winners totales y cuántos fueron por tres (x3) y por cuatro (x4) del partido activo.</p>
+        <div id="resumenWinnersActivo"></div>
       </div>
     </section>
 
@@ -325,7 +367,7 @@
           <label for="defaultModoRegistroSelect">Modo por defecto al abrir un partido</label>
           <select id="defaultModoRegistroSelect">
             <option value="rapido">Rápido (un toque = un punto)</option>
-            <option value="detallado">Detallado (elegir jugador y tipo)</option>
+            <option value="detallado">Detallado (elegir cómo y quién antes de contar)</option>
           </select>
         </div>
         <div id="infoAlmacenamientoConfig" class="banner-aviso"></div>
@@ -348,6 +390,54 @@
         <p style="margin-top:0;"><strong>¿Seguro que querés descartar este partido sin terminar?</strong> Se borrará de este dispositivo.</p>
         <button type="button" id="btnConfirmarDescartarDefinitivo" class="btn btn-peligro">Sí, descartar</button>
         <button type="button" id="btnCancelarDescartar" class="btn">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL AJUSTES EN VIVO (PUNTOS TIE-BREAK / SUPER TIE-BREAK) -->
+  <div id="modalAjustesVivo" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h3>Ajustes del set actual</h3>
+      <p class="muted">Modifica solo el set actual (y los siguientes si lo marcás), sin alterar sets ya jugados.</p>
+      <div id="avisoRechazoAjustes" class="banner-error" style="display:none;"></div>
+      <div class="campo">
+        <label for="ajustePuntosTBInput">Puntos del tie-break (set actual)</label>
+        <input type="number" id="ajustePuntosTBInput" min="1" max="100" value="7" />
+      </div>
+      <div class="campo">
+        <label for="ajustePuntosSTBInput">Puntos del súper tie-break (set actual)</label>
+        <input type="number" id="ajustePuntosSTBInput" min="1" max="200" value="10" />
+      </div>
+      <div class="campo">
+        <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+          <input type="checkbox" id="ajusteAplicarProximosCheck" style="width:auto; min-height:auto;" />
+          Aplicar también a los próximos sets
+        </label>
+      </div>
+      <div class="controles-secundarios">
+        <button type="button" id="btnGuardarAjustesVivo" class="btn btn-primario">Guardar ajuste</button>
+        <button type="button" id="btnCancelarAjustesVivo" class="btn">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL EDITAR SACADOR -->
+  <div id="modalEditarSacador" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h3>Editar sacador y orden de saque</h3>
+      <p class="muted">Rige desde el inicio del game actual (incluidos los puntos ya jugados de este game/tie-break), sin cambiar games anteriores.</p>
+      <div class="campo">
+        <label for="selectSacadorActualModal">1° sacador (game actual)</label>
+        <select id="selectSacadorActualModal"></select>
+      </div>
+      <div class="campo">
+        <label for="selectSegundoSacadorModal">2° sacador (pareja rival)</label>
+        <select id="selectSegundoSacadorModal"></select>
+      </div>
+      <p id="resumenOrdenCompletoSacadores" class="muted"></p>
+      <div class="controles-secundarios">
+        <button type="button" id="btnGuardarEditarSacador" class="btn btn-primario">Aplicar orden</button>
+        <button type="button" id="btnCancelarEditarSacador" class="btn">Cancelar</button>
       </div>
     </div>
   </div>
@@ -403,7 +493,7 @@
         </select>
       </div>
       <div class="campo">
-        <label for="ganadorPartidoSelect">Ganador (sugerido según sets/games)</label>
+        <label for="ganadorPartidoSelect">Ganador (sugerido por sets y games)</label>
         <select id="ganadorPartidoSelect">
           <option value="pareja_A">Pareja A</option>
           <option value="pareja_B">Pareja B</option>
@@ -436,8 +526,7 @@
       let partidosCache = [];
       let partidoActivoId = null;
       let modoDetallado = false;
-      let jugadorSeleccionadoId = null;
-      let tipoSeleccionado = null;
+      let puntoPendienteDetallado = null; // { parejaId, tipoJugada, variante }
       let wakeLockSentinel = null;
       let inicioCronometroMs = null;
 
@@ -449,9 +538,7 @@
       function cargarPrefs() {
         try {
           const raw = localStorage.getItem(LS_PREFS);
-          if (raw) {
-            prefs = Object.assign({}, prefs, JSON.parse(raw));
-          }
+          if (raw) prefs = Object.assign({}, prefs, JSON.parse(raw));
         } catch (_) {}
         modoDetallado = prefs.modoPorDefecto === "detallado";
         aplicarTema(prefs.tema);
@@ -529,8 +616,7 @@
           await new Promise((resolve) => {
             try {
               const tx = dbInstance.transaction(STORE_PARTIDOS, "readwrite");
-              const store = tx.objectStore(STORE_PARTIDOS);
-              store.put(repro);
+              tx.objectStore(STORE_PARTIDOS).put(repro);
               tx.oncomplete = () => {
                 if (elEstado) elEstado.textContent = "Guardado ✓";
                 resolve(true);
@@ -645,9 +731,8 @@
         document.querySelectorAll(".nav-btn[data-pantalla]").forEach((btn) => {
           btn.classList.toggle("activo", btn.getAttribute("data-pantalla") === nombrePantalla);
         });
-        if (nombrePantalla === "historial") {
-          renderizarHistorialBasico();
-        }
+        if (nombrePantalla === "historial") renderizarHistorialBasico();
+        if (nombrePantalla === "estadisticas") renderizarVistaPreviaWinners();
         if (nombrePantalla === "vivo") {
           renderizarPartidoVivo();
           actualizarWakeLock(obtenerPartidoActivo());
@@ -681,6 +766,7 @@
         };
         if (clave === "oficial") {
           setVal("cantidadSetsInput", 3);
+          setVal("alLlegarMayoriaSelect", "preguntar");
           setVal("gamesParaGanarInput", 6);
           setVal("puntosGameInput", 4);
           setVal("diferenciaGamesInput", 2);
@@ -721,6 +807,7 @@
         return MotorPadel.normalizarReglasPartido({
           nombrePlantilla: document.getElementById("plantillaSelect").value,
           cantidadSets: num("cantidadSetsInput", 3),
+          alLlegarAMayoriaDeSets: document.getElementById("alLlegarMayoriaSelect").value,
           usarSuperTieBreakUltimoSet: document.getElementById("stbUltimoSetSelect").value === "si",
           limiteMinutos: Number.isFinite(limiteRaw) && limiteRaw > 0 ? limiteRaw : null,
           setPorDefecto: {
@@ -754,6 +841,50 @@
         return j ? j.nombre : "Jugador";
       }
 
+      function cerrarAsistenteDetallado() {
+        puntoPendienteDetallado = null;
+        document.getElementById("asistenteDetalladoBox").style.display = "none";
+        document.getElementById("pasoJugadorDetallado").style.display = "none";
+      }
+
+      function abrirAsistenteDetallado(partido, parejaGanadoraId) {
+        puntoPendienteDetallado = {
+          parejaId: parejaGanadoraId,
+          tipoJugada: null,
+          variante: null
+        };
+        const par = partido.parejas.find((x) => x.id === parejaGanadoraId);
+        document.getElementById("tituloAsistenteDetallado").textContent =
+          "Punto para " + (par ? par.nombre : parejaGanadoraId) + " — ¿Cómo se ganó el punto?";
+        document.getElementById("pasoJugadorDetallado").style.display = "none";
+        document.getElementById("asistenteDetalladoBox").style.display = "block";
+      }
+
+      async function confirmarPuntoDesdeAsistente(jugadorId) {
+        const p = obtenerPartidoActivo();
+        if (!p || !puntoPendienteDetallado) return;
+        const actualizado = MotorPadel.registrarPunto(p, {
+          ganadorPareja: puntoPendienteDetallado.parejaId,
+          jugadorId: jugadorId || null,
+          tipoJugada: puntoPendienteDetallado.tipoJugada || null,
+          variante: puntoPendienteDetallado.variante || null
+        });
+        cerrarAsistenteDetallado();
+        await guardarPartidoEnPersistencia(actualizado);
+        renderizarPartidoVivo();
+      }
+
+      function construirOrden4Desde1y2(partido, primerId, segundoId) {
+        const par1 = partido.parejas.find((par) => par.jugadoresIds.includes(primerId));
+        const par2 = partido.parejas.find((par) => par.jugadoresIds.includes(segundoId));
+        if (!par1 || !par2 || par1.id === par2.id) {
+          return partido.rotacionSaqueActual.slice();
+        }
+        const comp1 = par1.jugadoresIds.find((id) => id !== primerId) || primerId;
+        const comp2 = par2.jugadoresIds.find((id) => id !== segundoId) || segundoId;
+        return [primerId, segundoId, comp1, comp2];
+      }
+
       function renderizarPartidoVivo() {
         const p = obtenerPartidoActivo();
         const sinPartido = document.getElementById("sinPartidoVivo");
@@ -768,6 +899,70 @@
 
         const parA = p.parejas[0];
         const parB = p.parejas[1];
+
+        // Cartel decisión mayoría de sets
+        const cartelMayoria = document.getElementById("cartelMayoriaSets");
+        if (p.estado === "en_curso" && p.pendienteDecisionMayoriaSets) {
+          const info = p.pendienteDecisionMayoriaSets;
+          const nomGan = info.ganadorSugerido === parA.id ? parA.nombre : parB.nombre;
+          const cantSetsGan = Math.max(info.setsGanadosA, info.setsGanadosB);
+          document.getElementById("textoMayoriaSets").textContent =
+            nomGan + " ganó " + cantSetsGan + " sets. ¿Terminar el partido o seguir jugando?";
+          cartelMayoria.style.display = "block";
+        } else {
+          cartelMayoria.style.display = "none";
+        }
+
+        // Cartel elegir sacador en game 2
+        const cartelG2 = document.getElementById("cartelSacadorGame2");
+        if (p.pendienteElegirSacadorGame2) {
+          const parRival = p.parejas.find((x) => x.id === p.marcador.parejaSacadora) || parB;
+          const contG2 = document.getElementById("botonesSacadorGame2");
+          contG2.innerHTML = parRival.jugadoresIds
+            .map(
+              (jid, idx) =>
+                '<button type="button" class="btn ' +
+                (idx === 0 ? "btn-primario" : "") +
+                '" data-g2-sacador="' +
+                jid +
+                '">' +
+                nombreJugadorPorId(p, jid) +
+                (idx === 0 ? " (por defecto)" : "") +
+                "</button>"
+            )
+            .join("");
+          contG2.querySelectorAll("[data-g2-sacador]").forEach((btn) => {
+            btn.addEventListener("click", async () => {
+              const elegidoId = btn.getAttribute("data-g2-sacador");
+              const sacadorG1 = p.rotacionSaqueActual[0];
+              const nuevoOrden = construirOrden4Desde1y2(p, elegidoId, sacadorG1);
+              const act = MotorPadel.cambiarSacador(p, {
+                setNumero: 1,
+                gameNumero: 2,
+                ordenSaque: nuevoOrden
+              });
+              await guardarPartidoEnPersistencia(act);
+              renderizarPartidoVivo();
+            });
+          });
+          cartelG2.style.display = "block";
+        } else {
+          cartelG2.style.display = "none";
+        }
+
+        // Cartel inicio de set nuevo
+        const cartelSetNuevo = document.getElementById("cartelInicioSetNuevo");
+        if (p.pendienteCambioSaqueNuevoSet) {
+          document.getElementById("textoInicioSetNuevo").textContent =
+            "Empieza el Set " +
+            p.marcador.setActual +
+            " (toca sacar a " +
+            nombreJugadorPorId(p, p.marcador.sacadorId) +
+            "). ¿Querés cambiar el orden de saque?";
+          cartelSetNuevo.style.display = "block";
+        } else {
+          cartelSetNuevo.style.display = "none";
+        }
 
         document.getElementById("vivoTituloPartido").textContent =
           parA.nombre + " vs " + parB.nombre + (p.torneoONota ? " — " + p.torneoONota : "");
@@ -808,9 +1003,12 @@
           '<td class="puntos-gigantes">' + (p.estado === "en_curso" ? p.marcador.marcadorGameTexto : "-") + "</td>" +
           "</tr>";
 
-        const tbActivoEnGame = Boolean(p.gameEnCurso && (p.gameEnCurso.esTieBreak || p.gameEnCurso.esSuperTieBreak));
+        const tbActivoEnGame = Boolean(
+          p.gameEnCurso && (p.gameEnCurso.esTieBreak || p.gameEnCurso.esSuperTieBreak)
+        );
+        const reglasSetAct = MotorPadel.obtenerReglasDeSet(p.reglasActuales, p.marcador.setActual);
         const ptsTB = p.gameEnCurso ? p.gameEnCurso.puntos.length : 0;
-        const cadaPtsTB = p.reglasActuales.setPorDefecto.tieBreak.cambioLadoCadaPuntos || 6;
+        const cadaPtsTB = reglasSetAct.tieBreak.cambioLadoCadaPuntos || 6;
         const tocaCambioTB = tbActivoEnGame && ptsTB > 0 && ptsTB % cadaPtsTB === 0;
 
         document.getElementById("vivoAvisoCambioLado").style.display =
@@ -830,82 +1028,35 @@
             ? "Saca: " + sacadorNombre + " · Resta pareja: " + restadorParejaNombre + " · Marcador game: " + p.marcador.marcadorGameTexto
             : "Partido cerrado (" + p.estado + ")" + (p.ganador ? " · Ganador: " + (p.ganador === parA.id ? parA.nombre : parB.nombre) : "");
 
-        const btnModo = document.getElementById("btnModoRegistro");
-        btnModo.textContent = "Modo: " + (modoDetallado ? "Detallado" : "Rápido");
-        document.getElementById("panelDetallePunto").style.display = modoDetallado ? "block" : "none";
-
-        document.getElementById("chipsJugador").innerHTML = p.jugadores
-          .map(
-            (j) =>
-              '<button type="button" class="chip-btn ' +
-              (jugadorSeleccionadoId === j.id ? "seleccionado" : "") +
-              '" data-jug-id="' +
-              j.id +
-              '">' +
-              j.nombre +
-              "</button>"
-          )
-          .join("");
-
-        const etiquetasTipo = [
-          { id: "winner", txt: "Winner" },
-          { id: "error_no_forzado", txt: "Error no forzado" },
-          { id: "error_forzado", txt: "Error forzado" },
-          { id: "otro", txt: "Otro" }
-        ];
-        document.getElementById("chipsTipo").innerHTML = etiquetasTipo
-          .map(
-            (t) =>
-              '<button type="button" class="chip-btn ' +
-              (tipoSeleccionado === t.id ? "seleccionado" : "") +
-              '" data-tipo-id="' +
-              t.id +
-              '">' +
-              t.txt +
-              "</button>"
-          )
-          .join("");
-
-        document.getElementById("chipsJugador").querySelectorAll("[data-jug-id]").forEach((b) => {
-          b.addEventListener("click", () => {
-            const id = b.getAttribute("data-jug-id");
-            jugadorSeleccionadoId = jugadorSeleccionadoId === id ? null : id;
-            renderizarPartidoVivo();
-          });
-        });
-
-        document.getElementById("chipsTipo").querySelectorAll("[data-tipo-id]").forEach((b) => {
-          b.addEventListener("click", () => {
-            const id = b.getAttribute("data-tipo-id");
-            tipoSeleccionado = tipoSeleccionado === id ? null : id;
-            renderizarPartidoVivo();
-          });
-        });
+        document.getElementById("btnModoRegistro").textContent =
+          "Modo: " + (modoDetallado ? "Detallado" : "Rápido");
 
         const bloqueado = p.estado !== "en_curso";
         btnA.disabled = bloqueado;
         btnB.disabled = bloqueado;
         document.getElementById("btnDeshacer").disabled = p.eventos.length === 0;
         document.getElementById("btnRehacer").disabled = !MotorPadel.puedeRehacer(p);
+        document.getElementById("btnEditarSacadorModal").disabled = bloqueado;
+        document.getElementById("btnAjustesVivoModal").disabled = bloqueado;
         document.getElementById("btnCerrarSetModal").disabled = bloqueado;
         document.getElementById("btnFinalizarPartidoModal").disabled = bloqueado;
 
         renderizarInicio();
       }
 
-      async function sumarPuntoPareja(parejaId) {
+      async function manejarToquePareja(parejaId) {
         const p = obtenerPartidoActivo();
         if (!p || p.estado !== "en_curso") return;
-        const datos = { ganadorPareja: parejaId };
-        if (modoDetallado) {
-          if (jugadorSeleccionadoId) datos.jugadorId = jugadorSeleccionadoId;
-          if (tipoSeleccionado) datos.tipoJugada = tipoSeleccionado;
+
+        if (!modoDetallado) {
+          const actualizado = MotorPadel.registrarPunto(p, { ganadorPareja: parejaId });
+          await guardarPartidoEnPersistencia(actualizado);
+          renderizarPartidoVivo();
+          return;
         }
-        const actualizado = MotorPadel.registrarPunto(p, datos);
-        jugadorSeleccionadoId = null;
-        tipoSeleccionado = null;
-        await guardarPartidoEnPersistencia(actualizado);
-        renderizarPartidoVivo();
+
+        // Modo detallado: abrir asistente antes de contar el punto
+        abrirAsistenteDetallado(p, parejaId);
       }
 
       function renderizarInicio() {
@@ -964,6 +1115,35 @@
         });
       }
 
+      function renderizarVistaPreviaWinners() {
+        const cont = document.getElementById("resumenWinnersActivo");
+        const p = obtenerPartidoActivo();
+        if (!cont) return;
+        if (!p) {
+          cont.innerHTML = '<p class="muted">Seleccioná o empezá un partido para ver este resumen.</p>';
+          return;
+        }
+        const resumen = MotorPadel.calcularResumenWinnersPorJugador(p);
+        cont.innerHTML = Object.values(resumen)
+          .map(
+            (r) =>
+              '<div class="banner-aviso"><strong>' +
+              r.nombre +
+              ":</strong> Winners totales: <strong>" +
+              r.winnersTotales +
+              "</strong> (Por tres x3: " +
+              r.porTres +
+              " · Por cuatro x4: " +
+              r.porCuatro +
+              ") · Errores NF: " +
+              r.erroresNoForzados +
+              " · Errores F: " +
+              r.erroresForzados +
+              "</div>"
+          )
+          .join("");
+      }
+
       function verificarPartidoSinTerminarAlAbrir() {
         const pendiente = partidosCache.find((p) => p.estado === "en_curso");
         if (!pendiente) return;
@@ -985,6 +1165,46 @@
         document.getElementById("modalRecuperar").classList.add("abierto");
       }
 
+      function abrirModalEditarSacador() {
+        const p = obtenerPartidoActivo();
+        if (!p) return;
+        const sel1 = document.getElementById("selectSacadorActualModal");
+        const sel2 = document.getElementById("selectSegundoSacadorModal");
+
+        sel1.innerHTML = p.jugadores
+          .map((j) => '<option value="' + j.id + '">' + j.nombre + "</option>")
+          .join("");
+        sel1.value = p.marcador.sacadorId;
+
+        function actualizarOpcionesSegundo() {
+          const primerId = sel1.value;
+          const par1 = p.parejas.find((par) => par.jugadoresIds.includes(primerId));
+          const parRival = p.parejas.find((par) => par.id !== par1.id);
+          sel2.innerHTML = parRival.jugadoresIds
+            .map((jid) => '<option value="' + jid + '">' + nombreJugadorPorId(p, jid) + "</option>")
+            .join("");
+          const actualSegundo = p.rotacionSaqueActual[1];
+          if (parRival.jugadoresIds.includes(actualSegundo)) {
+            sel2.value = actualSegundo;
+          }
+          const ordenPreview = construirOrden4Desde1y2(p, sel1.value, sel2.value);
+          document.getElementById("resumenOrdenCompletoSacadores").textContent =
+            "Orden completo de rotación: " +
+            ordenPreview.map((id) => nombreJugadorPorId(p, id)).join(" → ");
+        }
+
+        sel1.onchange = actualizarOpcionesSegundo;
+        sel2.onchange = () => {
+          const ordenPreview = construirOrden4Desde1y2(p, sel1.value, sel2.value);
+          document.getElementById("resumenOrdenCompletoSacadores").textContent =
+            "Orden completo de rotación: " +
+            ordenPreview.map((id) => nombreJugadorPorId(p, id)).join(" → ");
+        };
+
+        actualizarOpcionesSegundo();
+        document.getElementById("modalEditarSacador").classList.add("abierto");
+      }
+
       function vincularEventos() {
         ["jug1", "jug2", "jug3", "jug4"].forEach((id) => {
           document.getElementById(id).addEventListener("input", sincronizarSelectorSacador);
@@ -998,8 +1218,8 @@
           e.preventDefault();
           const j1 = { id: "jug_1", nombre: document.getElementById("jug1").value.trim() || "Jugador 1" };
           const j2 = { id: "jug_2", nombre: document.getElementById("jug2").value.trim() || "Jugador 2" };
-          const j3 = { id: "jug_3", nombre: document.getElementById("jug3").value.trim() || "Jugador 3" };
-          const j4 = { id: "jug_4", nombre: document.getElementById("jug4").value.trim() || "Jugador 4" };
+          const j3 = { id: "jug3", nombre: document.getElementById("jug3").value.trim() || "Jugador 3" };
+          const j4 = { id: "jug4", nombre: document.getElementById("jug4").value.trim() || "Jugador 4" };
 
           const colorA = document.getElementById("colorParejaA").value || "#1d4ed8";
           const colorB = document.getElementById("colorParejaB").value || "#dc2626";
@@ -1024,22 +1244,88 @@
           });
 
           inicioCronometroMs = Date.now();
+          cerrarAsistenteDetallado();
           const guardado = await guardarPartidoEnPersistencia(nuevo);
           partidoActivoId = guardado.id;
           mostrarPantalla("vivo");
         });
 
-        document.getElementById("btnPuntoParejaA").addEventListener("click", () => sumarPuntoPareja("pareja_A"));
-        document.getElementById("btnPuntoParejaB").addEventListener("click", () => sumarPuntoPareja("pareja_B"));
+        document.getElementById("btnPuntoParejaA").addEventListener("click", () => manejarToquePareja("pareja_A"));
+        document.getElementById("btnPuntoParejaB").addEventListener("click", () => manejarToquePareja("pareja_B"));
+
+        // Asistente modo detallado
+        document.querySelectorAll("[data-det-tipo]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const p = obtenerPartidoActivo();
+            if (!p || !puntoPendienteDetallado) return;
+            const tipo = btn.getAttribute("data-det-tipo");
+            const variante = btn.getAttribute("data-det-var") || null;
+            puntoPendienteDetallado.tipoJugada = tipo;
+            puntoPendienteDetallado.variante = variante;
+
+            if (tipo === "otro") {
+              await confirmarPuntoDesdeAsistente(null);
+              return;
+            }
+
+            // Si es winner / x3 / x4 -> jugadores de la pareja ganadora
+            // Si es error no forzado / error forzado -> jugadores de la pareja perdedora
+            const parejaObjetivoId =
+              tipo === "winner"
+                ? puntoPendienteDetallado.parejaId
+                : puntoPendienteDetallado.parejaId === "pareja_A"
+                ? "pareja_B"
+                : "pareja_A";
+
+            const parObj = p.parejas.find((x) => x.id === parejaObjetivoId);
+            document.getElementById("subtituloJugadorDetallado").textContent =
+              tipo === "winner"
+                ? "¿Quién hizo el winner? (" + parObj.nombre + ")"
+                : "¿Quién cometió el error? (" + parObj.nombre + ")";
+
+            const contJug = document.getElementById("botonesJugadorDetallado");
+            contJug.innerHTML = parObj.jugadoresIds
+              .map(
+                (jid) =>
+                  '<button type="button" class="btn btn-primario" data-det-jug="' +
+                  jid +
+                  '">' +
+                  nombreJugadorPorId(p, jid) +
+                  "</button>"
+              )
+              .join("");
+
+            contJug.querySelectorAll("[data-det-jug]").forEach((bJug) => {
+              bJug.addEventListener("click", async () => {
+                await confirmarPuntoDesdeAsistente(bJug.getAttribute("data-det-jug"));
+              });
+            });
+
+            document.getElementById("pasoJugadorDetallado").style.display = "block";
+          });
+        });
+
+        document.getElementById("btnDetSinDetalle").addEventListener("click", async () => {
+          if (!puntoPendienteDetallado) return;
+          puntoPendienteDetallado.tipoJugada = null;
+          puntoPendienteDetallado.variante = null;
+          await confirmarPuntoDesdeAsistente(null);
+        });
+
+        document.getElementById("btnDetCancelar").addEventListener("click", () => {
+          cerrarAsistenteDetallado();
+        });
 
         document.getElementById("btnModoRegistro").addEventListener("click", () => {
           modoDetallado = !modoDetallado;
+          cerrarAsistenteDetallado();
           renderizarPartidoVivo();
         });
 
         document.getElementById("btnDeshacer").addEventListener("click", async () => {
           const p = obtenerPartidoActivo();
           if (!p) return;
+          cerrarAsistenteDetallado();
           const res = MotorPadel.deshacerUltimoEvento(p);
           await guardarPartidoEnPersistencia(res);
           renderizarPartidoVivo();
@@ -1048,8 +1334,105 @@
         document.getElementById("btnRehacer").addEventListener("click", async () => {
           const p = obtenerPartidoActivo();
           if (!p || !MotorPadel.puedeRehacer(p)) return;
+          cerrarAsistenteDetallado();
           const res = MotorPadel.rehacerEvento(p);
           await guardarPartidoEnPersistencia(res);
+          renderizarPartidoVivo();
+        });
+
+        // Decisión mayoría de sets
+        document.getElementById("btnMayoriaTerminar").addEventListener("click", async () => {
+          const p = obtenerPartidoActivo();
+          if (!p) return;
+          const res = MotorPadel.registrarDecisionMayoriaSets(p, { decision: "terminar" });
+          await guardarPartidoEnPersistencia(res);
+          renderizarPartidoVivo();
+        });
+
+        document.getElementById("btnMayoriaSeguir").addEventListener("click", async () => {
+          const p = obtenerPartidoActivo();
+          if (!p) return;
+          const res = MotorPadel.registrarDecisionMayoriaSets(p, { decision: "seguir" });
+          await guardarPartidoEnPersistencia(res);
+          renderizarPartidoVivo();
+        });
+
+        // Inicio de set nuevo: cambiar o mantener saque
+        document.getElementById("btnCambiarSaqueSetNuevo").addEventListener("click", () => {
+          abrirModalEditarSacador();
+        });
+
+        document.getElementById("btnMantenerSaqueSetNuevo").addEventListener("click", async () => {
+          const p = obtenerPartidoActivo();
+          if (!p) return;
+          const res = MotorPadel.cambiarSacador(p, {
+            setNumero: p.marcador.setActual,
+            gameNumero: 1,
+            ordenSaque: p.rotacionSaqueActual
+          });
+          await guardarPartidoEnPersistencia(res);
+          renderizarPartidoVivo();
+        });
+
+        // Modal Editar sacador
+        document.getElementById("btnEditarSacadorModal").addEventListener("click", abrirModalEditarSacador);
+        document.getElementById("btnCancelarEditarSacador").addEventListener("click", () => {
+          document.getElementById("modalEditarSacador").classList.remove("abierto");
+        });
+        document.getElementById("btnGuardarEditarSacador").addEventListener("click", async () => {
+          const p = obtenerPartidoActivo();
+          if (!p) return;
+          const s1 = document.getElementById("selectSacadorActualModal").value;
+          const s2 = document.getElementById("selectSegundoSacadorModal").value;
+          const nuevoOrden = construirOrden4Desde1y2(p, s1, s2);
+          const res = MotorPadel.cambiarSacador(p, {
+            setNumero: p.marcador.setActual,
+            gameNumero: p.marcador.gameActual,
+            ordenSaque: nuevoOrden
+          });
+          await guardarPartidoEnPersistencia(res);
+          document.getElementById("modalEditarSacador").classList.remove("abierto");
+          renderizarPartidoVivo();
+        });
+
+        // Modal Ajustes en vivo
+        document.getElementById("btnAjustesVivoModal").addEventListener("click", () => {
+          const p = obtenerPartidoActivo();
+          if (!p) return;
+          const rSet = MotorPadel.obtenerReglasDeSet(p.reglasActuales, p.marcador.setActual);
+          document.getElementById("ajustePuntosTBInput").value = rSet.tieBreak.puntosMeta || 7;
+          document.getElementById("ajustePuntosSTBInput").value = rSet.superTieBreak.puntosMeta || 10;
+          document.getElementById("ajusteAplicarProximosCheck").checked = false;
+          document.getElementById("avisoRechazoAjustes").style.display = "none";
+          document.getElementById("modalAjustesVivo").classList.add("abierto");
+        });
+
+        document.getElementById("btnCancelarAjustesVivo").addEventListener("click", () => {
+          document.getElementById("modalAjustesVivo").classList.remove("abierto");
+        });
+
+        document.getElementById("btnGuardarAjustesVivo").addEventListener("click", async () => {
+          const p = obtenerPartidoActivo();
+          if (!p) return;
+          const tbVal = parseInt(document.getElementById("ajustePuntosTBInput").value, 10);
+          const stbVal = parseInt(document.getElementById("ajustePuntosSTBInput").value, 10);
+          const aplicarProx = document.getElementById("ajusteAplicarProximosCheck").checked;
+
+          const resultado = MotorPadel.actualizarPuntosTieBreakEnVivo(p, {
+            puntosMetaTB: Number.isFinite(tbVal) ? tbVal : 7,
+            puntosMetaSTB: Number.isFinite(stbVal) ? stbVal : 10,
+            aplicarProximosSets: aplicarProx
+          });
+
+          if (!resultado.ok) {
+            const avisoEl = document.getElementById("avisoRechazoAjustes");
+            avisoEl.textContent = resultado.motivo;
+            avisoEl.style.display = "block";
+            return;
+          }
+
+          await guardarPartidoEnPersistencia(resultado.partido);
+          document.getElementById("modalAjustesVivo").classList.remove("abierto");
           renderizarPartidoVivo();
         });
 
@@ -1081,16 +1464,12 @@
           renderizarPartidoVivo();
         });
 
-        // Finalizar partido
+        // Finalizar partido (ganador sugerido por sets, y si hay empate, por games)
         document.getElementById("btnFinalizarPartidoModal").addEventListener("click", () => {
           const p = obtenerPartidoActivo();
           if (!p) return;
           const selGan = document.getElementById("ganadorPartidoSelect");
-          if (p.marcador.setsA > p.marcador.setsB) selGan.value = "pareja_A";
-          else if (p.marcador.setsB > p.marcador.setsA) selGan.value = "pareja_B";
-          else if (p.marcador.gamesA > p.marcador.gamesB) selGan.value = "pareja_A";
-          else if (p.marcador.gamesB > p.marcador.gamesA) selGan.value = "pareja_B";
-          else selGan.value = "sin_ganador";
+          selGan.value = p.ganadorSugeridoActual || "sin_ganador";
           document.getElementById("observacionesCierreInput").value = "";
           document.getElementById("modalFinalizarPartido").classList.add("abierto");
         });
@@ -1175,6 +1554,7 @@
         document.getElementById("defaultModoRegistroSelect").addEventListener("change", (e) => {
           prefs.modoPorDefecto = e.target.value;
           modoDetallado = prefs.modoPorDefecto === "detallado";
+          cerrarAsistenteDetallado();
           guardarPrefs();
           renderizarPartidoVivo();
         });
