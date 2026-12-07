@@ -1,0 +1,1217 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f766e" />
+  <title>Contador de Pádel</title>
+  <link rel="stylesheet" href="estilos.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand-title">🎾 Contador de Pádel</div>
+    <div class="header-actions">
+      <span id="estadoGuardado" class="muted">Listo</span>
+      <button id="btnTema" type="button" class="nav-btn" aria-label="Cambiar tema">🌓 Tema</button>
+    </div>
+  </header>
+
+  <nav class="nav-bar" aria-label="Navegación principal">
+    <button type="button" class="nav-btn activo" data-pantalla="inicio">Inicio</button>
+    <button type="button" class="nav-btn" data-pantalla="nuevo">Nuevo partido</button>
+    <button type="button" class="nav-btn" data-pantalla="vivo">Partido en vivo</button>
+    <button type="button" class="nav-btn" data-pantalla="historial">Historial</button>
+    <button type="button" class="nav-btn" data-pantalla="estadisticas">Jugadores y estadísticas</button>
+    <button type="button" class="nav-btn" data-pantalla="configuracion">Configuración</button>
+  </nav>
+
+  <main class="contenedor">
+    <!-- PANTALLA INICIO -->
+    <section id="pantalla-inicio" class="pantalla">
+      <div class="tarjeta">
+        <h2>¡Hola! Contá puntos sin vueltas</h2>
+        <p class="muted">
+          Todo se guarda en tu celular en cada punto, sin cuentas ni internet obligatorio.
+        </p>
+        <div class="controles-secundarios">
+          <button type="button" id="btnIrNuevo" class="btn btn-primario">Armar nuevo partido</button>
+          <button type="button" id="btnIrVivo" class="btn">Ir al partido en vivo</button>
+        </div>
+        <div id="avisoPersistencia" class="banner-aviso"></div>
+      </div>
+
+      <div class="tarjeta">
+        <h3>Partido activo</h3>
+        <div id="resumenPartidoActivo" class="muted">No hay ningún partido activo ahora.</div>
+      </div>
+    </section>
+
+    <!-- PANTALLA NUEVO PARTIDO -->
+    <section id="pantalla-nuevo" class="pantalla" style="display:none;">
+      <form id="formNuevoPartido" class="tarjeta">
+        <h2>Armar nuevo partido</h2>
+
+        <div class="fila-grid">
+          <div class="campo">
+            <label for="fechaHoraInput">Fecha y hora</label>
+            <input type="datetime-local" id="fechaHoraInput" />
+          </div>
+          <div class="campo">
+            <label for="torneoInput">Torneo o nota (opcional)</label>
+            <input type="text" id="torneoInput" placeholder="Ej: Amistoso martes / el terrón" />
+          </div>
+        </div>
+
+        <h3>Jugadores y parejas</h3>
+        <div class="fila-grid">
+          <div class="campo">
+            <label for="jug1">Pareja A (●) — Jugador 1</label>
+            <input type="text" id="jug1" value="Santi" required />
+          </div>
+          <div class="campo">
+            <label for="jug2">Pareja A (●) — Jugador 2</label>
+            <input type="text" id="jug2" value="Bruno" required />
+          </div>
+          <div class="campo">
+            <label for="colorParejaA">Color Pareja A</label>
+            <input type="color" id="colorParejaA" value="#1d4ed8" />
+          </div>
+        </div>
+
+        <div class="fila-grid">
+          <div class="campo">
+            <label for="jug3">Pareja B (▲) — Jugador 3</label>
+            <input type="text" id="jug3" value="Tomás" required />
+          </div>
+          <div class="campo">
+            <label for="jug4">Pareja B (▲) — Jugador 4</label>
+            <input type="text" id="jug4" value="Jero" required />
+          </div>
+          <div class="campo">
+            <label for="colorParejaB">Color Pareja B</label>
+            <input type="color" id="colorParejaB" value="#dc2626" />
+          </div>
+        </div>
+
+        <div class="fila-grid">
+          <div class="campo">
+            <label for="primerSacadorSelect">¿Quién saca primero?</label>
+            <select id="primerSacadorSelect"></select>
+          </div>
+          <div class="campo">
+            <label for="plantillaSelect">Plantilla de reglas</label>
+            <select id="plantillaSelect">
+              <option value="oficial">Oficial (3 sets, TB a 7, ventaja)</option>
+              <option value="punto_oro">Punto de oro (3 sets, TB a 7)</option>
+              <option value="super_tb_3">3er set Súper Tie-Break a 10</option>
+              <option value="set_corto">Partido a 1 set (6 games, TB a 7)</option>
+            </select>
+          </div>
+        </div>
+
+        <h3>Reglas editables</h3>
+        <div class="fila-grid">
+          <div class="campo">
+            <label for="cantidadSetsInput">Cantidad de sets</label>
+            <input type="number" id="cantidadSetsInput" min="1" max="9" value="3" />
+          </div>
+          <div class="campo">
+            <label for="gamesParaGanarInput">Games para ganar set</label>
+            <input type="number" id="gamesParaGanarInput" min="1" max="20" value="6" />
+          </div>
+          <div class="campo">
+            <label for="puntosGameInput">Puntos para ganar game</label>
+            <input type="number" id="puntosGameInput" min="1" max="10" value="4" />
+          </div>
+        </div>
+
+        <div class="fila-grid">
+          <div class="campo">
+            <label for="diferenciaGamesInput">Diferencia mínima de games</label>
+            <input type="number" id="diferenciaGamesInput" min="1" max="10" value="2" />
+          </div>
+          <div class="campo">
+            <label for="usarDifGamesSelect">¿Exigir diferencia de games?</label>
+            <select id="usarDifGamesSelect">
+              <option value="si" selected>Sí</option>
+              <option value="no">No</option>
+            </select>
+          </div>
+          <div class="campo">
+            <label for="formato40IgualesSelect">Al 40-40 / igualdad</label>
+            <select id="formato40IgualesSelect">
+              <option value="ventaja" selected>Ventaja</option>
+              <option value="oro">Punto de oro</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="fila-grid">
+          <div class="campo">
+            <label for="tbActivoSelect">¿Tie-break?</label>
+            <select id="tbActivoSelect">
+              <option value="si" selected>Sí</option>
+              <option value="no">No</option>
+            </select>
+          </div>
+          <div class="campo">
+            <label for="tbEmpateInput">Empate en games para TB</label>
+            <input type="number" id="tbEmpateInput" min="1" max="20" value="6" />
+          </div>
+          <div class="campo">
+            <label for="tbPuntosInput">Puntos meta del tie-break</label>
+            <input type="number" id="tbPuntosInput" min="1" max="100" value="7" />
+          </div>
+          <div class="campo">
+            <label for="tbDif2Select">TB con diferencia de 2 puntos</label>
+            <select id="tbDif2Select">
+              <option value="si" selected>Sí (2 puntos)</option>
+              <option value="no">No (1 punto)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="fila-grid">
+          <div class="campo">
+            <label for="stbActivoSelect">¿Súper tie-break?</label>
+            <select id="stbActivoSelect">
+              <option value="no" selected>No</option>
+              <option value="si">Sí</option>
+            </select>
+          </div>
+          <div class="campo">
+            <label for="stbUltimoSetSelect">Usar súper TB en último set</label>
+            <select id="stbUltimoSetSelect">
+              <option value="no" selected>No</option>
+              <option value="si">Sí</option>
+            </select>
+          </div>
+          <div class="campo">
+            <label for="stbPuntosInput">Puntos meta súper tie-break</label>
+            <input type="number" id="stbPuntosInput" min="1" max="200" value="10" />
+          </div>
+          <div class="campo">
+            <label for="stbDif2Select">Súper TB con diferencia de 2</label>
+            <select id="stbDif2Select">
+              <option value="si" selected>Sí (2 puntos)</option>
+              <option value="no">No (1 punto)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="fila-grid">
+          <div class="campo">
+            <label for="cambioLadoTBInput">Cambio de lado en TB / Súper TB (cada X pts)</label>
+            <input type="number" id="cambioLadoTBInput" min="0" max="50" value="6" />
+          </div>
+          <div class="campo">
+            <label for="cambiosGamesImparesSelect">Cambio de lado en games impares</label>
+            <select id="cambiosGamesImparesSelect">
+              <option value="si" selected>Sí</option>
+              <option value="no">No</option>
+            </select>
+          </div>
+          <div class="campo">
+            <label for="limiteMinutosInput">Aviso por límite de tiempo (min, opcional)</label>
+            <input type="number" id="limiteMinutosInput" min="1" max="600" placeholder="Sin límite" />
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primario" style="width:100%;">Empezar partido</button>
+      </form>
+    </section>
+
+    <!-- PANTALLA PARTIDO EN VIVO -->
+    <section id="pantalla-vivo" class="pantalla" style="display:none;">
+      <div id="sinPartidoVivo" class="tarjeta">
+        <h2>No hay un partido en vivo</h2>
+        <p class="muted">Armá uno nuevo o retomá uno guardado.</p>
+        <button type="button" id="btnVivoNuevo" class="btn btn-primario">Nuevo partido</button>
+      </div>
+
+      <div id="contenidoPartidoVivo" style="display:none;">
+        <div class="marcador-box">
+          <div class="marcador-estado-top">
+            <strong id="vivoTituloPartido">Partido</strong>
+            <span id="vivoEstadoBadge" class="muted">En curso</span>
+          </div>
+
+          <div id="vivoAvisoCambioLado" class="alerta-cambio-lado" style="display:none;">
+            ↔ Toca cambio de lado
+          </div>
+          <div id="vivoAvisoTiempo" class="alerta-cambio-lado" style="display:none; background: var(--accent); color: var(--accent-text);">
+            ⏱ Se cumplió el límite de tiempo configurado
+          </div>
+
+          <table class="tabla-marcador">
+            <thead>
+              <tr>
+                <th>Pareja</th>
+                <th>Sets</th>
+                <th>Games</th>
+                <th>Puntos</th>
+              </tr>
+            </thead>
+            <tbody id="cuerpoMarcadorVivo"></tbody>
+          </table>
+
+          <div id="vivoInfoSaque" class="muted" style="margin-top: 10px; font-weight: 700;"></div>
+        </div>
+
+        <div class="botones-punto-grid">
+          <button type="button" id="btnPuntoParejaA" class="btn-punto-pareja">
+            <span class="simbolo-pareja">● PAREJA A</span>
+            <span id="labelBtnParejaA" style="font-size:1.15rem;">Pareja A</span>
+            <span style="font-size:0.85rem; opacity:0.95;">+1 PUNTO</span>
+          </button>
+
+          <button type="button" id="btnPuntoParejaB" class="btn-punto-pareja">
+            <span class="simbolo-pareja">▲ PAREJA B</span>
+            <span id="labelBtnParejaB" style="font-size:1.15rem;">Pareja B</span>
+            <span style="font-size:0.85rem; opacity:0.95;">+1 PUNTO</span>
+          </button>
+        </div>
+
+        <div class="controles-secundarios">
+          <button type="button" id="btnModoRegistro" class="btn">Modo: Rápido</button>
+          <button type="button" id="btnDeshacer" class="btn">Deshacer</button>
+          <button type="button" id="btnRehacer" class="btn">Rehacer</button>
+          <button type="button" id="btnCerrarSetModal" class="btn btn-advertencia">Cerrar set</button>
+          <button type="button" id="btnFinalizarPartidoModal" class="btn btn-peligro">Finalizar partido</button>
+        </div>
+
+        <div id="panelDetallePunto" class="detalle-punto-box" style="display:none;">
+          <strong>Detalle del próximo punto (opcional):</strong>
+          <div class="campo" style="margin-top:8px;">
+            <label>Jugador</label>
+            <div id="chipsJugador" class="chips-grupo"></div>
+          </div>
+          <div class="campo">
+            <label>Tipo de jugada</label>
+            <div id="chipsTipo" class="chips-grupo"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- OTRAS PANTALLAS (FASES POSTERIORES) -->
+    <section id="pantalla-historial" class="pantalla" style="display:none;">
+      <div class="tarjeta">
+        <h2>Historial (Fase 3)</h2>
+        <p class="muted">En esta fase se guardan automáticamente los partidos en tu dispositivo. El listado completo, filtros y papelera vienen en la Fase 3.</p>
+        <div id="listaBasicaPartidos"></div>
+      </div>
+    </section>
+
+    <section id="pantalla-estadisticas" class="pantalla" style="display:none;">
+      <div class="tarjeta">
+        <h2>Jugadores y estadísticas (Fase 4)</h2>
+        <p class="muted">Los puntos y eventos quedan guardados desde ahora para calcular estadísticas honestas en la Fase 4.</p>
+      </div>
+    </section>
+
+    <section id="pantalla-configuracion" class="pantalla" style="display:none;">
+      <div class="tarjeta">
+        <h2>Configuración y almacenamiento</h2>
+        <div class="campo">
+          <label for="selectTemaConfig">Apariencia</label>
+          <select id="selectTemaConfig">
+            <option value="sistema">Seguir al dispositivo (claro/oscuro automático)</option>
+            <option value="claro">Modo claro</option>
+            <option value="oscuro">Modo oscuro</option>
+          </select>
+        </div>
+        <div class="campo">
+          <label for="defaultModoRegistroSelect">Modo por defecto al abrir un partido</label>
+          <select id="defaultModoRegistroSelect">
+            <option value="rapido">Rápido (un toque = un punto)</option>
+            <option value="detallado">Detallado (elegir jugador y tipo)</option>
+          </select>
+        </div>
+        <div id="infoAlmacenamientoConfig" class="banner-aviso"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL PARTIDO SIN TERMINAR AL ABRIR -->
+  <div id="modalRecuperar" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h3>Partido sin finalizar</h3>
+      <p>Hay un partido sin finalizar. ¿Querés continuar donde lo dejaste?</p>
+      <p id="detallePartidoPendiente" class="muted"></p>
+      <div class="controles-secundarios">
+        <button type="button" id="btnModalContinuar" class="btn btn-primario">Continuar</button>
+        <button type="button" id="btnModalConsultar" class="btn">Consultar</button>
+        <button type="button" id="btnModalDescartar" class="btn btn-peligro">Descartar</button>
+      </div>
+      <div id="confirmarDescartarBox" style="display:none; margin-top:10px;" class="banner-aviso">
+        <p style="margin-top:0;"><strong>¿Seguro que querés descartar este partido sin terminar?</strong> Se borrará de este dispositivo.</p>
+        <button type="button" id="btnConfirmarDescartarDefinitivo" class="btn btn-peligro">Sí, descartar</button>
+        <button type="button" id="btnCancelarDescartar" class="btn">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL CERRAR SET MANUAL -->
+  <div id="modalCerrarSet" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h3>Cerrar set a mano</h3>
+      <p class="muted">Se conserva el resultado exacto y el game en curso sin inventar puntos ni games.</p>
+      <div class="campo">
+        <label for="ganadorSetManualSelect">Ganador del set</label>
+        <select id="ganadorSetManualSelect">
+          <option value="pareja_A">Pareja A</option>
+          <option value="pareja_B">Pareja B</option>
+          <option value="">Sin ganador</option>
+        </select>
+      </div>
+      <div class="campo">
+        <label for="motivoSetManualInput">Motivo (opcional)</label>
+        <input type="text" id="motivoSetManualInput" placeholder="Ej: falta de tiempo" />
+      </div>
+      <div class="controles-secundarios">
+        <button type="button" id="btnConfirmarCerrarSet" class="btn btn-advertencia">Confirmar cierre de set</button>
+        <button type="button" id="btnCancelarCerrarSet" class="btn">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL FINALIZAR PARTIDO -->
+  <div id="modalFinalizarPartido" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h3>Finalizar partido</h3>
+      <p class="muted">Confirmá cómo cerrás este partido (protegido contra toques accidentales).</p>
+      <div class="campo">
+        <label for="estadoCierrePartidoSelect">Estado final</label>
+        <select id="estadoCierrePartidoSelect">
+          <option value="finalizado_anticipadamente">Finalizado anticipadamente</option>
+          <option value="completado">Completado</option>
+          <option value="interrumpido">Interrumpido</option>
+          <option value="abandonado">Abandonado</option>
+          <option value="sin_ganador_determinado">Sin ganador determinado</option>
+        </select>
+      </div>
+      <div class="campo">
+        <label for="motivoCierrePartidoSelect">Motivo</label>
+        <select id="motivoCierrePartidoSelect">
+          <option value="falta_de_tiempo">Falta de tiempo</option>
+          <option value="normal">Normal</option>
+          <option value="abandono">Abandono</option>
+          <option value="lesion">Lesión</option>
+          <option value="sin_determinar_ganador">Sin determinar ganador</option>
+          <option value="otro">Otro</option>
+        </select>
+      </div>
+      <div class="campo">
+        <label for="ganadorPartidoSelect">Ganador (sugerido según sets/games)</label>
+        <select id="ganadorPartidoSelect">
+          <option value="pareja_A">Pareja A</option>
+          <option value="pareja_B">Pareja B</option>
+          <option value="sin_ganador">Sin ganador determinado</option>
+        </select>
+      </div>
+      <div class="campo">
+        <label for="observacionesCierreInput">Observaciones (opcional)</label>
+        <input type="text" id="observacionesCierreInput" placeholder="Ej: se cortó la luz / llegamos al límite de cancha" />
+      </div>
+      <div class="controles-secundarios">
+        <button type="button" id="btnConfirmarFinalizarPartido" class="btn btn-peligro">Confirmar finalizar partido</button>
+        <button type="button" id="btnCancelarFinalizarPartido" class="btn">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="motor.js"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      const DB_NAME = "ContadorPadelDB";
+      const DB_VERSION = 1;
+      const STORE_PARTIDOS = "partidos";
+      const LS_RESPALDO_PARTIDOS = "contador_padel_respaldo_partidos_v1";
+      const LS_PREFS = "contador_padel_prefs_v1";
+
+      let dbInstance = null;
+      let partidosCache = [];
+      let partidoActivoId = null;
+      let modoDetallado = false;
+      let jugadorSeleccionadoId = null;
+      let tipoSeleccionado = null;
+      let wakeLockSentinel = null;
+      let inicioCronometroMs = null;
+
+      let prefs = {
+        tema: "sistema",
+        modoPorDefecto: "rapido"
+      };
+
+      function cargarPrefs() {
+        try {
+          const raw = localStorage.getItem(LS_PREFS);
+          if (raw) {
+            prefs = Object.assign({}, prefs, JSON.parse(raw));
+          }
+        } catch (_) {}
+        modoDetallado = prefs.modoPorDefecto === "detallado";
+        aplicarTema(prefs.tema);
+      }
+
+      function guardarPrefs() {
+        try {
+          localStorage.setItem(LS_PREFS, JSON.stringify(prefs));
+        } catch (_) {}
+      }
+
+      function aplicarTema(tema) {
+        const html = document.documentElement;
+        if (tema === "claro" || tema === "oscuro") {
+          html.setAttribute("data-tema", tema);
+        } else {
+          html.removeAttribute("data-tema");
+        }
+      }
+
+      function abrirIndexedDB() {
+        return new Promise((resolve) => {
+          if (!("indexedDB" in window)) {
+            resolve(null);
+            return;
+          }
+          try {
+            const req = indexedDB.open(DB_NAME, DB_VERSION);
+            req.onupgradeneeded = (ev) => {
+              const db = ev.target.result;
+              if (!db.objectStoreNames.contains(STORE_PARTIDOS)) {
+                db.createObjectStore(STORE_PARTIDOS, { keyPath: "id" });
+              }
+            };
+            req.onsuccess = (ev) => {
+              dbInstance = ev.target.result;
+              resolve(dbInstance);
+            };
+            req.onerror = () => resolve(null);
+          } catch (_) {
+            resolve(null);
+          }
+        });
+      }
+
+      function guardarRespaldoLocalStorage(lista) {
+        try {
+          localStorage.setItem(LS_RESPALDO_PARTIDOS, JSON.stringify(lista));
+        } catch (_) {}
+      }
+
+      function leerRespaldoLocalStorage() {
+        try {
+          const raw = localStorage.getItem(LS_RESPALDO_PARTIDOS);
+          if (!raw) return [];
+          const arr = JSON.parse(raw);
+          return Array.isArray(arr) ? arr : [];
+        } catch (_) {
+          return [];
+        }
+      }
+
+      async function guardarPartidoEnPersistencia(partido) {
+        const repro = MotorPadel.reproducirPartido(partido);
+        const idx = partidosCache.findIndex((item) => item.id === repro.id);
+        if (idx >= 0) {
+          partidosCache[idx] = repro;
+        } else {
+          partidosCache.unshift(repro);
+        }
+        guardarRespaldoLocalStorage(partidosCache);
+
+        const elEstado = document.getElementById("estadoGuardado");
+        if (dbInstance) {
+          await new Promise((resolve) => {
+            try {
+              const tx = dbInstance.transaction(STORE_PARTIDOS, "readwrite");
+              const store = tx.objectStore(STORE_PARTIDOS);
+              store.put(repro);
+              tx.oncomplete = () => {
+                if (elEstado) elEstado.textContent = "Guardado ✓";
+                resolve(true);
+              };
+              tx.onerror = () => {
+                if (elEstado) elEstado.textContent = "Respaldo local ✓";
+                resolve(false);
+              };
+            } catch (_) {
+              if (elEstado) elEstado.textContent = "Respaldo local ✓";
+              resolve(false);
+            }
+          });
+        } else if (elEstado) {
+          elEstado.textContent = "Respaldo local ✓";
+        }
+        return repro;
+      }
+
+      async function borrarPartidoDePersistencia(partidoId) {
+        partidosCache = partidosCache.filter((p) => p.id !== partidoId);
+        guardarRespaldoLocalStorage(partidosCache);
+        if (dbInstance) {
+          await new Promise((resolve) => {
+            try {
+              const tx = dbInstance.transaction(STORE_PARTIDOS, "readwrite");
+              tx.objectStore(STORE_PARTIDOS).delete(partidoId);
+              tx.oncomplete = () => resolve(true);
+              tx.onerror = () => resolve(false);
+            } catch (_) {
+              resolve(false);
+            }
+          });
+        }
+      }
+
+      async function cargarPartidosIniciales() {
+        await abrirIndexedDB();
+        let desdeIDB = [];
+        if (dbInstance) {
+          desdeIDB = await new Promise((resolve) => {
+            try {
+              const tx = dbInstance.transaction(STORE_PARTIDOS, "readonly");
+              const req = tx.objectStore(STORE_PARTIDOS).getAll();
+              req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+              req.onerror = () => resolve([]);
+            } catch (_) {
+              resolve([]);
+            }
+          });
+        }
+        const desdeLS = leerRespaldoLocalStorage();
+        const mapa = new Map();
+        for (const item of desdeLS) {
+          if (item && item.id) mapa.set(item.id, MotorPadel.reproducirPartido(item));
+        }
+        for (const item of desdeIDB) {
+          if (item && item.id) mapa.set(item.id, MotorPadel.reproducirPartido(item));
+        }
+        partidosCache = Array.from(mapa.values());
+        guardarRespaldoLocalStorage(partidosCache);
+      }
+
+      async function solicitarAlmacenamientoPersistente() {
+        const esIphone = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+        let persistenteConcedido = false;
+        if (navigator.storage && navigator.storage.persist) {
+          try {
+            persistenteConcedido = await navigator.storage.persist();
+          } catch (_) {}
+        }
+        const texto = persistenteConcedido
+          ? "Almacenamiento persistente activo en este navegador. En iPhone/iPad igual te recomendamos instalar en pantalla de inicio y exportar copias de seguridad."
+          : esIphone
+          ? "En iPhone/Safari el navegador puede limpiar datos de sitios no instalados si pasa mucho tiempo: instalá esta página en tu pantalla de inicio y hacé copias de seguridad exportando."
+          : "Datos guardados en IndexedDB con respaldo local. Hacé copias de seguridad periódicas exportando tus partidos.";
+
+        const elAviso = document.getElementById("avisoPersistencia");
+        const elConfig = document.getElementById("infoAlmacenamientoConfig");
+        if (elAviso) elAviso.textContent = texto;
+        if (elConfig) elConfig.textContent = texto;
+      }
+
+      async function actualizarWakeLock(partido) {
+        const debeMantener = Boolean(partido && partido.estado === "en_curso");
+        if (debeMantener && "wakeLock" in navigator && navigator.wakeLock.request) {
+          try {
+            if (!wakeLockSentinel) {
+              wakeLockSentinel = await navigator.wakeLock.request("screen");
+              wakeLockSentinel.addEventListener("release", () => {
+                wakeLockSentinel = null;
+              });
+            }
+          } catch (_) {}
+        } else if (!debeMantener && wakeLockSentinel) {
+          try {
+            await wakeLockSentinel.release();
+          } catch (_) {}
+          wakeLockSentinel = null;
+        }
+      }
+
+      function obtenerPartidoActivo() {
+        if (!partidoActivoId) return null;
+        return partidosCache.find((p) => p.id === partidoActivoId) || null;
+      }
+
+      function mostrarPantalla(nombrePantalla) {
+        document.querySelectorAll(".pantalla").forEach((sec) => {
+          sec.style.display = sec.id === "pantalla-" + nombrePantalla ? "block" : "none";
+        });
+        document.querySelectorAll(".nav-btn[data-pantalla]").forEach((btn) => {
+          btn.classList.toggle("activo", btn.getAttribute("data-pantalla") === nombrePantalla);
+        });
+        if (nombrePantalla === "historial") {
+          renderizarHistorialBasico();
+        }
+        if (nombrePantalla === "vivo") {
+          renderizarPartidoVivo();
+          actualizarWakeLock(obtenerPartidoActivo());
+        } else {
+          actualizarWakeLock(null);
+        }
+      }
+
+      function sincronizarSelectorSacador() {
+        const sel = document.getElementById("primerSacadorSelect");
+        if (!sel) return;
+        const nombres = [
+          document.getElementById("jug1").value.trim() || "Jugador 1",
+          document.getElementById("jug2").value.trim() || "Jugador 2",
+          document.getElementById("jug3").value.trim() || "Jugador 3",
+          document.getElementById("jug4").value.trim() || "Jugador 4"
+        ];
+        const prev = sel.value;
+        sel.innerHTML = nombres
+          .map((nom, idx) => '<option value="idx_' + idx + '">' + nom + "</option>")
+          .join("");
+        if (prev && Array.from(sel.options).some((o) => o.value === prev)) {
+          sel.value = prev;
+        }
+      }
+
+      function aplicarPlantillaEnFormulario(clave) {
+        const setVal = (id, val) => {
+          const el = document.getElementById(id);
+          if (el) el.value = val;
+        };
+        if (clave === "oficial") {
+          setVal("cantidadSetsInput", 3);
+          setVal("gamesParaGanarInput", 6);
+          setVal("puntosGameInput", 4);
+          setVal("diferenciaGamesInput", 2);
+          setVal("usarDifGamesSelect", "si");
+          setVal("formato40IgualesSelect", "ventaja");
+          setVal("tbActivoSelect", "si");
+          setVal("tbEmpateInput", 6);
+          setVal("tbPuntosInput", 7);
+          setVal("tbDif2Select", "si");
+          setVal("stbActivoSelect", "no");
+          setVal("stbUltimoSetSelect", "no");
+          setVal("stbPuntosInput", 10);
+          setVal("stbDif2Select", "si");
+        } else if (clave === "punto_oro") {
+          aplicarPlantillaEnFormulario("oficial");
+          setVal("formato40IgualesSelect", "oro");
+        } else if (clave === "super_tb_3") {
+          aplicarPlantillaEnFormulario("oficial");
+          setVal("cantidadSetsInput", 3);
+          setVal("stbUltimoSetSelect", "si");
+          setVal("stbPuntosInput", 10);
+        } else if (clave === "set_corto") {
+          aplicarPlantillaEnFormulario("oficial");
+          setVal("cantidadSetsInput", 1);
+          setVal("gamesParaGanarInput", 6);
+          setVal("tbActivoSelect", "si");
+          setVal("tbEmpateInput", 6);
+          setVal("tbPuntosInput", 7);
+        }
+      }
+
+      function leerReglasDesdeFormulario() {
+        const num = (id, fallback) => {
+          const v = parseInt(document.getElementById(id).value, 10);
+          return Number.isFinite(v) ? v : fallback;
+        };
+        const limiteRaw = parseInt(document.getElementById("limiteMinutosInput").value, 10);
+        return MotorPadel.normalizarReglasPartido({
+          nombrePlantilla: document.getElementById("plantillaSelect").value,
+          cantidadSets: num("cantidadSetsInput", 3),
+          usarSuperTieBreakUltimoSet: document.getElementById("stbUltimoSetSelect").value === "si",
+          limiteMinutos: Number.isFinite(limiteRaw) && limiteRaw > 0 ? limiteRaw : null,
+          setPorDefecto: {
+            gamesParaGanar: num("gamesParaGanarInput", 6),
+            puntosParaGanarGame: num("puntosGameInput", 4),
+            diferenciaMinimaGames: num("diferenciaGamesInput", 2),
+            usarDiferenciaMinimaGames: document.getElementById("usarDifGamesSelect").value === "si",
+            puntoDeOro: document.getElementById("formato40IgualesSelect").value === "oro",
+            cambiosDeLadoEnGamesImpares: document.getElementById("cambiosGamesImparesSelect").value === "si",
+            tieBreak: {
+              activo: document.getElementById("tbActivoSelect").value === "si",
+              empateEn: num("tbEmpateInput", 6),
+              puntosMeta: num("tbPuntosInput", 7),
+              diferenciaDosPuntos: document.getElementById("tbDif2Select").value === "si",
+              cambioLadoCadaPuntos: num("cambioLadoTBInput", 6),
+              primerPuntoUnoLuegoDos: true
+            },
+            superTieBreak: {
+              activo: document.getElementById("stbActivoSelect").value === "si",
+              puntosMeta: num("stbPuntosInput", 10),
+              diferenciaDosPuntos: document.getElementById("stbDif2Select").value === "si",
+              cambioLadoCadaPuntos: num("cambioLadoTBInput", 6),
+              primerPuntoUnoLuegoDos: true
+            }
+          }
+        });
+      }
+
+      function nombreJugadorPorId(partido, jugId) {
+        const j = partido.jugadores.find((x) => x.id === jugId);
+        return j ? j.nombre : "Jugador";
+      }
+
+      function renderizarPartidoVivo() {
+        const p = obtenerPartidoActivo();
+        const sinPartido = document.getElementById("sinPartidoVivo");
+        const conPartido = document.getElementById("contenidoPartidoVivo");
+        if (!p) {
+          sinPartido.style.display = "block";
+          conPartido.style.display = "none";
+          return;
+        }
+        sinPartido.style.display = "none";
+        conPartido.style.display = "block";
+
+        const parA = p.parejas[0];
+        const parB = p.parejas[1];
+
+        document.getElementById("vivoTituloPartido").textContent =
+          parA.nombre + " vs " + parB.nombre + (p.torneoONota ? " — " + p.torneoONota : "");
+        document.getElementById("vivoEstadoBadge").textContent =
+          "Estado: " + p.estado + " · Set " + p.marcador.setActual + " · Game " + p.marcador.gameActual;
+
+        const btnA = document.getElementById("btnPuntoParejaA");
+        const btnB = document.getElementById("btnPuntoParejaB");
+        btnA.style.backgroundColor = parA.color || "#1d4ed8";
+        btnB.style.backgroundColor = parB.color || "#dc2626";
+        document.getElementById("labelBtnParejaA").textContent = parA.nombre;
+        document.getElementById("labelBtnParejaB").textContent = parB.nombre;
+
+        const setsStrA =
+          p.sets.map((s) => s.gamesA).join(" - ") +
+          (p.estado === "en_curso" ? (p.sets.length ? " | " : "") + p.marcador.gamesA : "");
+        const setsStrB =
+          p.sets.map((s) => s.gamesB).join(" - ") +
+          (p.estado === "en_curso" ? (p.sets.length ? " | " : "") + p.marcador.gamesB : "");
+
+        const sacaA = p.marcador.parejaSacadora === parA.id;
+        const sacaB = p.marcador.parejaSacadora === parB.id;
+        const sacadorNombre = nombreJugadorPorId(p, p.marcador.sacadorId);
+        const restadorParejaNombre =
+          p.marcador.parejaRestadora === parA.id ? parA.nombre : parB.nombre;
+
+        document.getElementById("cuerpoMarcadorVivo").innerHTML =
+          "<tr>" +
+          "<td><strong>● " + parA.nombre + "</strong>" + (sacaA ? '<span class="indicador-saque">SACA</span>' : "") + "</td>" +
+          "<td><strong>" + p.marcador.setsA + "</strong></td>" +
+          "<td>" + (setsStrA || "0") + "</td>" +
+          '<td class="puntos-gigantes">' + (p.estado === "en_curso" ? p.marcador.marcadorGameTexto.split(" ")[0] : "-") + "</td>" +
+          "</tr>" +
+          "<tr>" +
+          "<td><strong>▲ " + parB.nombre + "</strong>" + (sacaB ? '<span class="indicador-saque">SACA</span>' : "") + "</td>" +
+          "<td><strong>" + p.marcador.setsB + "</strong></td>" +
+          "<td>" + (setsStrB || "0") + "</td>" +
+          '<td class="puntos-gigantes">' + (p.estado === "en_curso" ? p.marcador.marcadorGameTexto : "-") + "</td>" +
+          "</tr>";
+
+        const tbActivoEnGame = Boolean(p.gameEnCurso && (p.gameEnCurso.esTieBreak || p.gameEnCurso.esSuperTieBreak));
+        const ptsTB = p.gameEnCurso ? p.gameEnCurso.puntos.length : 0;
+        const cadaPtsTB = p.reglasActuales.setPorDefecto.tieBreak.cambioLadoCadaPuntos || 6;
+        const tocaCambioTB = tbActivoEnGame && ptsTB > 0 && ptsTB % cadaPtsTB === 0;
+
+        document.getElementById("vivoAvisoCambioLado").style.display =
+          p.estado === "en_curso" && (p.marcador.cambioDeLadoSugerido || tocaCambioTB)
+            ? "block"
+            : "none";
+
+        const limiteMin = p.reglasActuales.limiteMinutos;
+        const cumplioTiempo =
+          Boolean(limiteMin) &&
+          inicioCronometroMs &&
+          (Date.now() - inicioCronometroMs) / 60000 >= limiteMin;
+        document.getElementById("vivoAvisoTiempo").style.display = cumplioTiempo ? "block" : "none";
+
+        document.getElementById("vivoInfoSaque").textContent =
+          p.estado === "en_curso"
+            ? "Saca: " + sacadorNombre + " · Resta pareja: " + restadorParejaNombre + " · Marcador game: " + p.marcador.marcadorGameTexto
+            : "Partido cerrado (" + p.estado + ")" + (p.ganador ? " · Ganador: " + (p.ganador === parA.id ? parA.nombre : parB.nombre) : "");
+
+        const btnModo = document.getElementById("btnModoRegistro");
+        btnModo.textContent = "Modo: " + (modoDetallado ? "Detallado" : "Rápido");
+        document.getElementById("panelDetallePunto").style.display = modoDetallado ? "block" : "none";
+
+        document.getElementById("chipsJugador").innerHTML = p.jugadores
+          .map(
+            (j) =>
+              '<button type="button" class="chip-btn ' +
+              (jugadorSeleccionadoId === j.id ? "seleccionado" : "") +
+              '" data-jug-id="' +
+              j.id +
+              '">' +
+              j.nombre +
+              "</button>"
+          )
+          .join("");
+
+        const etiquetasTipo = [
+          { id: "winner", txt: "Winner" },
+          { id: "error_no_forzado", txt: "Error no forzado" },
+          { id: "error_forzado", txt: "Error forzado" },
+          { id: "otro", txt: "Otro" }
+        ];
+        document.getElementById("chipsTipo").innerHTML = etiquetasTipo
+          .map(
+            (t) =>
+              '<button type="button" class="chip-btn ' +
+              (tipoSeleccionado === t.id ? "seleccionado" : "") +
+              '" data-tipo-id="' +
+              t.id +
+              '">' +
+              t.txt +
+              "</button>"
+          )
+          .join("");
+
+        document.getElementById("chipsJugador").querySelectorAll("[data-jug-id]").forEach((b) => {
+          b.addEventListener("click", () => {
+            const id = b.getAttribute("data-jug-id");
+            jugadorSeleccionadoId = jugadorSeleccionadoId === id ? null : id;
+            renderizarPartidoVivo();
+          });
+        });
+
+        document.getElementById("chipsTipo").querySelectorAll("[data-tipo-id]").forEach((b) => {
+          b.addEventListener("click", () => {
+            const id = b.getAttribute("data-tipo-id");
+            tipoSeleccionado = tipoSeleccionado === id ? null : id;
+            renderizarPartidoVivo();
+          });
+        });
+
+        const bloqueado = p.estado !== "en_curso";
+        btnA.disabled = bloqueado;
+        btnB.disabled = bloqueado;
+        document.getElementById("btnDeshacer").disabled = p.eventos.length === 0;
+        document.getElementById("btnRehacer").disabled = !MotorPadel.puedeRehacer(p);
+        document.getElementById("btnCerrarSetModal").disabled = bloqueado;
+        document.getElementById("btnFinalizarPartidoModal").disabled = bloqueado;
+
+        renderizarInicio();
+      }
+
+      async function sumarPuntoPareja(parejaId) {
+        const p = obtenerPartidoActivo();
+        if (!p || p.estado !== "en_curso") return;
+        const datos = { ganadorPareja: parejaId };
+        if (modoDetallado) {
+          if (jugadorSeleccionadoId) datos.jugadorId = jugadorSeleccionadoId;
+          if (tipoSeleccionado) datos.tipoJugada = tipoSeleccionado;
+        }
+        const actualizado = MotorPadel.registrarPunto(p, datos);
+        jugadorSeleccionadoId = null;
+        tipoSeleccionado = null;
+        await guardarPartidoEnPersistencia(actualizado);
+        renderizarPartidoVivo();
+      }
+
+      function renderizarInicio() {
+        const p = obtenerPartidoActivo();
+        const el = document.getElementById("resumenPartidoActivo");
+        if (!el) return;
+        if (!p) {
+          el.textContent = "No hay ningún partido activo ahora.";
+          return;
+        }
+        el.innerHTML =
+          "<strong>" +
+          p.parejas[0].nombre +
+          " vs " +
+          p.parejas[1].nombre +
+          "</strong> — Estado: <strong>" +
+          p.estado +
+          "</strong> — Sets: " +
+          p.marcador.setsA +
+          "-" +
+          p.marcador.setsB +
+          " (" +
+          p.puntosCalculados.length +
+          " puntos registrados)";
+      }
+
+      function renderizarHistorialBasico() {
+        const cont = document.getElementById("listaBasicaPartidos");
+        if (!cont) return;
+        if (partidosCache.length === 0) {
+          cont.innerHTML = '<p class="muted">Todavía no hay partidos guardados.</p>';
+          return;
+        }
+        cont.innerHTML = partidosCache
+          .map(
+            (p) =>
+              '<div class="banner-aviso"><strong>' +
+              p.parejas[0].nombre +
+              " vs " +
+              p.parejas[1].nombre +
+              "</strong> · Estado: " +
+              p.estado +
+              " · Puntos: " +
+              p.puntosCalculados.length +
+              ' <button type="button" class="btn" data-abrir-id="' +
+              p.id +
+              '" style="margin-left:8px;">Abrir</button></div>'
+          )
+          .join("");
+
+        cont.querySelectorAll("[data-abrir-id]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            partidoActivoId = btn.getAttribute("data-abrir-id");
+            mostrarPantalla("vivo");
+          });
+        });
+      }
+
+      function verificarPartidoSinTerminarAlAbrir() {
+        const pendiente = partidosCache.find((p) => p.estado === "en_curso");
+        if (!pendiente) return;
+        partidoActivoId = pendiente.id;
+        document.getElementById("detallePartidoPendiente").textContent =
+          pendiente.parejas[0].nombre +
+          " vs " +
+          pendiente.parejas[1].nombre +
+          " · Set " +
+          pendiente.marcador.setActual +
+          " · Games " +
+          pendiente.marcador.gamesA +
+          "-" +
+          pendiente.marcador.gamesB +
+          " · " +
+          pendiente.puntosCalculados.length +
+          " puntos.";
+        document.getElementById("confirmarDescartarBox").style.display = "none";
+        document.getElementById("modalRecuperar").classList.add("abierto");
+      }
+
+      function vincularEventos() {
+        ["jug1", "jug2", "jug3", "jug4"].forEach((id) => {
+          document.getElementById(id).addEventListener("input", sincronizarSelectorSacador);
+        });
+
+        document.getElementById("plantillaSelect").addEventListener("change", (e) => {
+          aplicarPlantillaEnFormulario(e.target.value);
+        });
+
+        document.getElementById("formNuevoPartido").addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const j1 = { id: "jug_1", nombre: document.getElementById("jug1").value.trim() || "Jugador 1" };
+          const j2 = { id: "jug_2", nombre: document.getElementById("jug2").value.trim() || "Jugador 2" };
+          const j3 = { id: "jug_3", nombre: document.getElementById("jug3").value.trim() || "Jugador 3" };
+          const j4 = { id: "jug_4", nombre: document.getElementById("jug4").value.trim() || "Jugador 4" };
+
+          const colorA = document.getElementById("colorParejaA").value || "#1d4ed8";
+          const colorB = document.getElementById("colorParejaB").value || "#dc2626";
+
+          const sacIdxMap = { idx_0: j1.id, idx_1: j2.id, idx_2: j3.id, idx_3: j4.id };
+          const primerSacadorId = sacIdxMap[document.getElementById("primerSacadorSelect").value] || j1.id;
+
+          const fechaRaw = document.getElementById("fechaHoraInput").value;
+          const fechaHora = fechaRaw ? new Date(fechaRaw).toISOString() : new Date().toISOString();
+
+          const nuevo = MotorPadel.crearPartido({
+            fechaHora,
+            torneoONota: document.getElementById("torneoInput").value.trim(),
+            jugadores: [j1, j2, j3, j4],
+            parejas: [
+              { id: "pareja_A", nombre: j1.nombre + " / " + j2.nombre, color: colorA, jugadoresIds: [j1.id, j2.id] },
+              { id: "pareja_B", nombre: j3.nombre + " / " + j4.nombre, color: colorB, jugadoresIds: [j3.id, j4.id] }
+            ],
+            ordenSaque: [j1.id, j3.id, j2.id, j4.id],
+            primerSacadorId,
+            reglas: leerReglasDesdeFormulario()
+          });
+
+          inicioCronometroMs = Date.now();
+          const guardado = await guardarPartidoEnPersistencia(nuevo);
+          partidoActivoId = guardado.id;
+          mostrarPantalla("vivo");
+        });
+
+        document.getElementById("btnPuntoParejaA").addEventListener("click", () => sumarPuntoPareja("pareja_A"));
+        document.getElementById("btnPuntoParejaB").addEventListener("click", () => sumarPuntoPareja("pareja_B"));
+
+        document.getElementById("btnModoRegistro").addEventListener("click", () => {
+          modoDetallado = !modoDetallado;
+          renderizarPartidoVivo();
+        });
+
+        document.getElementById("btnDeshacer").addEventListener("click", async () => {
+          const p = obtenerPartidoActivo();
+          if (!p) return;
+          const res = MotorPadel.deshacerUltimoEvento(p);
+          await guardarPartidoEnPersistencia(res);
+          renderizarPartidoVivo();
+        });
+
+        document.getElementById("btnRehacer").addEventListener("click", async () => {
+          const p = obtenerPartidoActivo();
+          if (!p || !MotorPadel.puedeRehacer(p)) return;
+          const res = MotorPadel.rehacerEvento(p);
+          await guardarPartidoEnPersistencia(res);
+          renderizarPartidoVivo();
+        });
+
+        // Cerrar set manual
+        document.getElementById("btnCerrarSetModal").addEventListener("click", () => {
+          const p = obtenerPartidoActivo();
+          if (!p) return;
+          const sel = document.getElementById("ganadorSetManualSelect");
+          if (p.marcador.gamesA > p.marcador.gamesB) sel.value = "pareja_A";
+          else if (p.marcador.gamesB > p.marcador.gamesA) sel.value = "pareja_B";
+          else sel.value = "";
+          document.getElementById("motivoSetManualInput").value = "";
+          document.getElementById("modalCerrarSet").classList.add("abierto");
+        });
+
+        document.getElementById("btnCancelarCerrarSet").addEventListener("click", () => {
+          document.getElementById("modalCerrarSet").classList.remove("abierto");
+        });
+
+        document.getElementById("btnConfirmarCerrarSet").addEventListener("click", async () => {
+          const p = obtenerPartidoActivo();
+          if (!p) return;
+          const valGan = document.getElementById("ganadorSetManualSelect").value;
+          const ganadorPareja = valGan === "" ? null : valGan;
+          const motivo = document.getElementById("motivoSetManualInput").value.trim() || "cierre_manual";
+          const res = MotorPadel.cerrarSetManual(p, { ganadorPareja, motivo });
+          await guardarPartidoEnPersistencia(res);
+          document.getElementById("modalCerrarSet").classList.remove("abierto");
+          renderizarPartidoVivo();
+        });
+
+        // Finalizar partido
+        document.getElementById("btnFinalizarPartidoModal").addEventListener("click", () => {
+          const p = obtenerPartidoActivo();
+          if (!p) return;
+          const selGan = document.getElementById("ganadorPartidoSelect");
+          if (p.marcador.setsA > p.marcador.setsB) selGan.value = "pareja_A";
+          else if (p.marcador.setsB > p.marcador.setsA) selGan.value = "pareja_B";
+          else if (p.marcador.gamesA > p.marcador.gamesB) selGan.value = "pareja_A";
+          else if (p.marcador.gamesB > p.marcador.gamesA) selGan.value = "pareja_B";
+          else selGan.value = "sin_ganador";
+          document.getElementById("observacionesCierreInput").value = "";
+          document.getElementById("modalFinalizarPartido").classList.add("abierto");
+        });
+
+        document.getElementById("btnCancelarFinalizarPartido").addEventListener("click", () => {
+          document.getElementById("modalFinalizarPartido").classList.remove("abierto");
+        });
+
+        document.getElementById("btnConfirmarFinalizarPartido").addEventListener("click", async () => {
+          const p = obtenerPartidoActivo();
+          if (!p) return;
+          const estadoPartido = document.getElementById("estadoCierrePartidoSelect").value;
+          const motivo = document.getElementById("motivoCierrePartidoSelect").value;
+          const ganRaw = document.getElementById("ganadorPartidoSelect").value;
+          const ganadorPartido = ganRaw === "sin_ganador" ? null : ganRaw;
+          const observaciones = document.getElementById("observacionesCierreInput").value.trim();
+
+          const res = MotorPadel.finalizarPartido(p, {
+            estadoPartido,
+            motivo,
+            ganadorPartido,
+            observaciones
+          });
+          await guardarPartidoEnPersistencia(res);
+          document.getElementById("modalFinalizarPartido").classList.remove("abierto");
+          renderizarPartidoVivo();
+        });
+
+        // Modal recuperación al abrir
+        document.getElementById("btnModalContinuar").addEventListener("click", () => {
+          document.getElementById("modalRecuperar").classList.remove("abierto");
+          mostrarPantalla("vivo");
+        });
+
+        document.getElementById("btnModalConsultar").addEventListener("click", () => {
+          document.getElementById("modalRecuperar").classList.remove("abierto");
+          mostrarPantalla("vivo");
+        });
+
+        document.getElementById("btnModalDescartar").addEventListener("click", () => {
+          document.getElementById("confirmarDescartarBox").style.display = "block";
+        });
+
+        document.getElementById("btnCancelarDescartar").addEventListener("click", () => {
+          document.getElementById("confirmarDescartarBox").style.display = "none";
+        });
+
+        document.getElementById("btnConfirmarDescartarDefinitivo").addEventListener("click", async () => {
+          const p = obtenerPartidoActivo();
+          if (p) {
+            await borrarPartidoDePersistencia(p.id);
+            partidoActivoId = null;
+          }
+          document.getElementById("modalRecuperar").classList.remove("abierto");
+          renderizarPartidoVivo();
+          mostrarPantalla("inicio");
+        });
+
+        // Navegación
+        document.querySelectorAll(".nav-btn[data-pantalla]").forEach((btn) => {
+          btn.addEventListener("click", () => mostrarPantalla(btn.getAttribute("data-pantalla")));
+        });
+        document.getElementById("btnIrNuevo").addEventListener("click", () => mostrarPantalla("nuevo"));
+        document.getElementById("btnIrVivo").addEventListener("click", () => mostrarPantalla("vivo"));
+        document.getElementById("btnVivoNuevo").addEventListener("click", () => mostrarPantalla("nuevo"));
+
+        // Tema y preferencias
+        document.getElementById("btnTema").addEventListener("click", () => {
+          const ciclo = { sistema: "claro", claro: "oscuro", oscuro: "sistema" };
+          prefs.tema = ciclo[prefs.tema] || "sistema";
+          guardarPrefs();
+          aplicarTema(prefs.tema);
+          document.getElementById("selectTemaConfig").value = prefs.tema;
+        });
+
+        document.getElementById("selectTemaConfig").addEventListener("change", (e) => {
+          prefs.tema = e.target.value;
+          guardarPrefs();
+          aplicarTema(prefs.tema);
+        });
+
+        document.getElementById("defaultModoRegistroSelect").addEventListener("change", (e) => {
+          prefs.modoPorDefecto = e.target.value;
+          modoDetallado = prefs.modoPorDefecto === "detallado";
+          guardarPrefs();
+          renderizarPartidoVivo();
+        });
+
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState === "visible") {
+            const p = obtenerPartidoActivo();
+            const vivoVisible = document.getElementById("pantalla-vivo").style.display !== "none";
+            if (vivoVisible && p && p.estado === "en_curso") {
+              actualizarWakeLock(p);
+            }
+          }
+        });
+      }
+
+      async function init() {
+        cargarPrefs();
+        document.getElementById("selectTemaConfig").value = prefs.tema;
+        document.getElementById("defaultModoRegistroSelect").value = prefs.modoPorDefecto;
+
+        const ahora = new Date();
+        ahora.setMinutes(ahora.getMinutes() - ahora.getTimezoneOffset());
+        document.getElementById("fechaHoraInput").value = ahora.toISOString().slice(0, 16);
+
+        sincronizarSelectorSacador();
+        vincularEventos();
+
+        await cargarPartidosIniciales();
+        await solicitarAlmacenamientoPersistente();
+
+        renderizarInicio();
+        renderizarPartidoVivo();
+        verificarPartidoSinTerminarAlAbrir();
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>

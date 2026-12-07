@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pruebas Automáticas — Motor de Pádel (Fase 1)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --ok-bg: #14532d;
+      --ok-border: #22c55e;
+      --fail-bg: #7f1d1d;
+      --fail-border: #ef4444;
+    }
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    h1 { margin-top: 0; font-size: 1.5rem; }
+    .resumen {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+      padding: 14px;
+      background: var(--panel);
+      border-radius: 10px;
+    }
+    .badge { padding: 6px 12px; border-radius: 8px; font-weight: 700; }
+    .badge-ok { background: var(--ok-bg); border: 1px solid var(--ok-border); }
+    .badge-fail { background: var(--fail-bg); border: 1px solid var(--fail-border); }
+    .test-item {
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      border-radius: 8px;
+      border-left: 5px solid transparent;
+    }
+    .pass {
+      background: rgba(20, 83, 45, 0.35);
+      border-left-color: var(--ok-border);
+    }
+    .fail {
+      background: rgba(127, 29, 29, 0.45);
+      border-left-color: var(--fail-border);
+    }
+    .detalle {
+      margin-top: 6px;
+      font-size: 0.9rem;
+      color: #e2e8f0;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <h1>Pruebas Automáticas del Motor de Pádel (Fase 1)</h1>
+  <p style="color: var(--muted);">Se ejecutan automáticamente al abrir esta página.</p>
+  <div id="resumen" class="resumen"></div>
+  <div id="resultados"></div>
+
+  <script src="motor.js"></script>
+  <script>
+    (function () {
+      const resultados = [];
+
+      function assert(condicion, nombre, detalle) {
+        resultados.push({
+          ok: Boolean(condicion),
+          nombre,
+          detalle: detalle || (condicion ? "OK" : "Falló la aserción")
+        });
+      }
+
+      function partidoBase(reglasExtra) {
+        const jugadores = [
+          { id: "santi", nombre: "Santi" },
+          { id: "bruno", nombre: "Bruno" },
+          { id: "tomas", nombre: "Tomás" },
+          { id: "jero", nombre: "Jero" }
+        ];
+        return MotorPadel.crearPartido({
+          jugadores,
+          parejas: [
+            { id: "pareja_A", nombre: "Santi / Bruno", color: "#2563eb", jugadoresIds: ["santi", "bruno"] },
+            { id: "pareja_B", nombre: "Tomás / Jero", color: "#dc2626", jugadoresIds: ["tomas", "jero"] }
+          ],
+          ordenSaque: ["santi", "tomas", "bruno", "jero"],
+          primerSacadorId: "santi",
+          reglas: reglasExtra || MotorPadel.reglasOficiales()
+        });
+      }
+
+      function ganarGame(p, pareja) {
+        let cur = p;
+        for (let i = 0; i < 4; i++) {
+          cur = MotorPadel.registrarPunto(cur, { ganadorPareja: pareja });
+        }
+        return cur;
+      }
+
+      function llevarA6a6(p) {
+        let cur = p;
+        for (let g = 0; g < 6; g++) {
+          cur = ganarGame(cur, "pareja_A");
+          cur = ganarGame(cur, "pareja_B");
+        }
+        return cur;
+      }
+
+      function jugarTieBreakHasta(p, meta, difDos, ganadorFinal) {
+        let cur = p;
+        const perdedor = ganadorFinal === "pareja_A" ? "pareja_B" : "pareja_A";
+        const ptsPerdedor = difDos ? Math.max(0, meta - 2) : Math.max(0, meta - 1);
+        for (let i = 0; i < ptsPerdedor; i++) {
+          cur = MotorPadel.registrarPunto(cur, { ganadorPareja: perdedor });
+        }
+        for (let i = 0; i < meta; i++) {
+          cur = MotorPadel.registrarPunto(cur, { ganadorPareja: ganadorFinal });
+        }
+        return cur;
+      }
+
+      // 1. Partido convencional con tie-break a 7 y cierre automático de set 7-6
+      (() => {
+        let p = llevarA6a6(partidoBase());
+        assert(p.gameEnCurso && p.gameEnCurso.esTieBreak === true, "1a. Tie-break a 7: arranca al 6-6", "esTieBreak=" + (p.gameEnCurso && p.gameEnCurso.esTieBreak));
+        p = jugarTieBreakHasta(p, 7, true, "pareja_A");
+        assert(
+          p.sets.length === 1 && p.sets[0].ganador === "pareja_A" && p.sets[0].gamesA === 7 && p.sets[0].gamesB === 6,
+          "1b. Tie-break a 7: cierra set automáticamente 7-6 para Pareja A",
+          JSON.stringify(p.sets[0])
+        );
+      })();
+
+      // 2. Tie-break a 11
+      (() => {
+        let p = llevarA6a6(partidoBase({ setPorDefecto: { tieBreak: { puntosMeta: 11, diferenciaDosPuntos: true } } }));
+        p = jugarTieBreakHasta(p, 11, true, "pareja_B");
+        assert(p.sets.length === 1 && p.sets[0].ganador === "pareja_B", "2. Tie-break a 11: cierra set para Pareja B", "Sets ganados: " + p.sets.length);
+      })();
+
+      // 3. Tie-break a 15
+      (() => {
+        let p = llevarA6a6(partidoBase({ setPorDefecto: { tieBreak: { puntosMeta: 15, diferenciaDosPuntos: true } } }));
+        p = jugarTieBreakHasta(p, 15, true, "pareja_A");
+        assert(p.sets.length === 1 && p.sets[0].ganador === "pareja_A", "3. Tie-break a 15: cierra set para Pareja A", "Ganador set 1: " + (p.sets[0] && p.sets[0].ganador));
+      })();
+
+      // 4. Tie-break a 21
+      (() => {
+        let p = llevarA6a6(partidoBase({ setPorDefecto: { tieBreak: { puntosMeta: 21, diferenciaDosPuntos: true } } }));
+        p = jugarTieBreakHasta(p, 21, true, "pareja_B");
+        assert(p.sets.length === 1 && p.sets[0].ganador === "pareja_B", "4. Tie-break a 21: cierra set para Pareja B", "Ganador set 1: " + (p.sets[0] && p.sets[0].ganador));
+      })();
+
+      // 5. Tie-break con y sin 2 puntos de diferencia
+      (() => {
+        let pSinDif = llevarA6a6(partidoBase({ setPorDefecto: { tieBreak: { puntosMeta: 7, diferenciaDosPuntos: false } } }));
+        for (let i = 0; i < 6; i++) {
+          pSinDif = MotorPadel.registrarPunto(pSinDif, { ganadorPareja: "pareja_A" });
+          pSinDif = MotorPadel.registrarPunto(pSinDif, { ganadorPareja: "pareja_B" });
+        }
+        pSinDif = MotorPadel.registrarPunto(pSinDif, { ganadorPareja: "pareja_A" });
+        assert(pSinDif.sets.length === 1 && pSinDif.sets[0].ganador === "pareja_A", "5a. Tie-break sin diferencia de 2 cierra 7-6", "Sets: " + pSinDif.sets.length);
+
+        let pConDif = llevarA6a6(partidoBase({ setPorDefecto: { tieBreak: { puntosMeta: 7, diferenciaDosPuntos: true } } }));
+        for (let i = 0; i < 6; i++) {
+          pConDif = MotorPadel.registrarPunto(pConDif, { ganadorPareja: "pareja_A" });
+          pConDif = MotorPadel.registrarPunto(pConDif, { ganadorPareja: "pareja_B" });
+        }
+        pConDif = MotorPadel.registrarPunto(pConDif, { ganadorPareja: "pareja_A" });
+        assert(pConDif.sets.length === 0, "5b. Tie-break con diferencia de 2 no cierra al 7-6", "Sets cerrados: " + pConDif.sets.length);
+      })();
+
+      // 6. Set 1 con tie-break a 7 y set 2 con tie-break a 11
+      (() => {
+        let p = partidoBase({
+          cantidadSets: 3,
+          sets: [
+            { tieBreak: { activo: true, empateEn: 6, puntosMeta: 7, diferenciaDosPuntos: true } },
+            { tieBreak: { activo: true, empateEn: 6, puntosMeta: 11, diferenciaDosPuntos: true } },
+            { tieBreak: { activo: true, empateEn: 6, puntosMeta: 7, diferenciaDosPuntos: true } }
+          ]
+        });
+        p = llevarA6a6(p);
+        p = jugarTieBreakHasta(p, 7, true, "pareja_A");
+        p = llevarA6a6(p);
+        p = jugarTieBreakHasta(p, 11, true, "pareja_B");
+        assert(p.sets.length === 2 && p.sets[0].ganador === "pareja_A" && p.sets[1].ganador === "pareja_B", "6. Set 1 TB a 7 y Set 2 TB a 11 distintos", "Sets: " + JSON.stringify(p.sets.map((s) => s.ganador)));
+      })();
+
+      // 7. Súper tie-break personalizado
+      (() => {
+        let p = partidoBase({
+          cantidadSets: 1,
+          setPorDefecto: {
+            superTieBreak: { activo: true, puntosMeta: 10, diferenciaDosPuntos: true, cambioLadoCadaPuntos: 6 }
+          }
+        });
+        assert(p.gameEnCurso && p.gameEnCurso.esSuperTieBreak === true, "7a. Súper tie-break activo en set configurado", "esSTB=" + (p.gameEnCurso && p.gameEnCurso.esSuperTieBreak));
+        p = jugarTieBreakHasta(p, 10, true, "pareja_A");
+        assert(
+          p.estado === "completado" && p.ganador === "pareja_A" && p.sets[0].gamesA === 1 && p.sets[0].gamesB === 0,
+          "7b. Súper tie-break cierra set 1-0 y completa partido",
+          "Estado=" + p.estado + ", set=" + JSON.stringify(p.sets[0])
+        );
+      })();
+
+      // 8. Set cerrado manualmente 4-3
+      (() => {
+        let p = partidoBase();
+        for (let i = 0; i < 4; i++) p = ganarGame(p, "pareja_A");
+        for (let i = 0; i < 3; i++) p = ganarGame(p, "pareja_B");
+        p = MotorPadel.cerrarSetManual(p, { motivo: "falta_de_tiempo" });
+        assert(p.sets[0].cierreManual === true && p.sets[0].gamesA === 4 && p.sets[0].gamesB === 3 && p.sets[0].ganador === "pareja_A", "8. Set cerrado manualmente 4-3", JSON.stringify(p.sets[0]));
+      })();
+
+      // 9. Set cerrado manualmente 3-2 con game incompleto (sin ganador) y sin duplicar último game normal
+      (() => {
+        let p = partidoBase();
+        for (let i = 0; i < 3; i++) p = ganarGame(p, "pareja_A");
+        for (let i = 0; i < 2; i++) p = ganarGame(p, "pareja_B");
+        p = MotorPadel.registrarPunto(p, { ganadorPareja: "pareja_A" }); // game 6 a medio jugar (15-0)
+        p = MotorPadel.cerrarSetManual(p, { ganadorPareja: "pareja_B", motivo: "acuerdo" });
+        const gameIncompleto = p.sets[0].games.find((g) => g.incompleto === true);
+        assert(
+          p.sets[0].cierreManual === true &&
+          p.sets[0].ganador === "pareja_B" &&
+          Boolean(gameIncompleto) &&
+          gameIncompleto.ganador === null &&
+          gameIncompleto.puntos.length === 1,
+          "9a. Set cerrado manualmente 3-2 guarda game a medio jugar como incompleto y sin ganador",
+          JSON.stringify(p.sets[0].games.map((g) => ({ n: g.gameNumero, pts: g.puntos.length, inc: g.incompleto, gan: g.ganador })))
+        );
+
+        let pNormal = partidoBase({ cantidadSets: 1 });
+        for (let g = 0; g < 6; g++) pNormal = ganarGame(pNormal, "pareja_A");
+        const numsNormal = pNormal.sets[0].games.map((g) => g.gameNumero);
+        assert(
+          pNormal.sets[0].games.length === 6 && new Set(numsNormal).size === 6 && !pNormal.sets[0].games.some((g) => g.incompleto),
+          "9b. Set cerrado normalmente no duplica su último game ni marca incompleto",
+          JSON.stringify(numsNormal)
+        );
+      })();
+
+      // 10. Partido finalizado anticipadamente
+      (() => {
+        let p = ganarGame(partidoBase(), "pareja_A");
+        p = MotorPadel.finalizarPartido(p, { estadoPartido: "finalizado_anticipadamente", motivo: "falta_de_tiempo", ganadorPartido: "pareja_A" });
+        assert(p.estado === "finalizado_anticipadamente" && p.ganador === "pareja_A", "10. Partido finalizado anticipadamente", "Estado=" + p.estado);
+      })();
+
+      // 11. Partido abandonado
+      (() => {
+        let p = ganarGame(partidoBase(), "pareja_B");
+        p = MotorPadel.finalizarPartido(p, { estadoPartido: "abandonado", motivo: "lesion", ganadorPartido: "pareja_A" });
+        assert(p.estado === "abandonado" && p.motivoCierre === "lesion", "11. Partido abandonado por lesión", "Estado=" + p.estado + ", motivo=" + p.motivoCierre);
+      })();
+
+      // 12. Partido sin ganador determinado
+      (() => {
+        let p = ganarGame(partidoBase(), "pareja_A");
+        p = MotorPadel.finalizarPartido(p, { estadoPartido: "sin_ganador_determinado", motivo: "sin_determinar_ganador", ganadorPartido: null });
+        assert(p.estado === "sin_ganador_determinado" && p.ganador === null, "12. Partido sin ganador determinado", "Estado=" + p.estado + ", ganador=" + p.ganador);
+      })();
+
+      // 13. Partido completo
+      (() => {
+        let p = partidoBase({ cantidadSets: 3 });
+        for (let s = 0; s < 2; s++) {
+          for (let g = 0; g < 6; g++) p = ganarGame(p, "pareja_A");
+        }
+        assert(p.estado === "completado" && p.ganador === "pareja_A" && p.sets.length === 2, "13. Partido completo a 2 sets ganados", "Estado=" + p.estado + ", sets=" + p.sets.length);
+      })();
+
+      // 14. Partido interrumpido, recuperado y reanudado sin duplicar sets ni games
+      (() => {
+        let p = ganarGame(partidoBase(), "pareja_A"); // 1 game en set 1
+        p = MotorPadel.registrarPunto(p, { ganadorPareja: "pareja_B" }); // 1 punto en game 2
+        p = MotorPadel.finalizarPartido(p, { estadoPartido: "interrumpido", motivo: "falta_de_tiempo", ganadorPartido: null });
+        const json = MotorPadel.exportarPartidoJSON(p);
+        const recuperado = MotorPadel.importarPartidoJSON(json);
+        assert(recuperado.estado === "interrumpido" && recuperado.puntosCalculados.length === 5, "14a. Partido interrumpido y recuperado desde JSON", "Estado=" + recuperado.estado + ", pts=" + recuperado.puntosCalculados.length);
+
+        const reanudado = MotorPadel.reanudarPartido(recuperado);
+        const setsEnHistorial = reanudado.sets.length;
+        const numerosSets = reanudado.sets.map((s) => s.numero);
+        const hayDuplicados = new Set(numerosSets).size !== numerosSets.length;
+        assert(
+          reanudado.estado === "en_curso" &&
+          setsEnHistorial === 0 &&
+          !hayDuplicados &&
+          reanudado.marcador.totalGamesA === 1 &&
+          reanudado.marcador.gamesA === 1 &&
+          reanudado.marcador.puntosGameB === 1,
+          "14b. Reanudar partido interrumpido no duplica sets ni games totales",
+          "Sets cerrados=" + setsEnHistorial + ", totalGamesA=" + reanudado.marcador.totalGamesA + ", gamesA=" + reanudado.marcador.gamesA
+        );
+
+        // 14c. Reanudar, jugar hasta cerrar el set (6-0) y verificar totales exactos
+        let pSeguido = reanudado;
+        for (let g = 0; g < 5; g++) {
+          pSeguido = ganarGame(pSeguido, "pareja_A");
+        }
+        const numsFinal = pSeguido.sets.map((s) => s.numero);
+        assert(
+          pSeguido.sets.length === 1 &&
+          new Set(numsFinal).size === 1 &&
+          pSeguido.sets[0].ganador === "pareja_A" &&
+          pSeguido.sets[0].gamesA === 6 &&
+          pSeguido.sets[0].gamesB === 0 &&
+          pSeguido.marcador.totalGamesA === 6 &&
+          pSeguido.marcador.totalGamesB === 0,
+          "14c. Reanudar y jugar hasta cerrar el set: sin sets duplicados y games exactos (6-0)",
+          "Sets=" + JSON.stringify(pSeguido.sets.map((s) => ({ n: s.numero, A: s.gamesA, B: s.gamesB }))) + ", totalA=" + pSeguido.marcador.totalGamesA
+        );
+      })();
+
+      // 15. Exportación a JSON y CSV
+      (() => {
+        let p = ganarGame(partidoBase(), "pareja_A");
+        const jsonStr = MotorPadel.exportarPartidoJSON(p);
+        const csvStr = MotorPadel.exportarPuntosCSV(p);
+        const parsed = JSON.parse(jsonStr);
+        assert(parsed.partido && parsed.partido.id === p.id && csvStr.split("\n").length === 5, "15. Exportación JSON y CSV válida", "Filas CSV: " + csvStr.split("\n").length);
+      })();
+
+      // Verificación de texto de marcador en cada punto
+      (() => {
+        let pOro = partidoBase({ setPorDefecto: { puntoDeOro: true, puntosParaGanarGame: 4 } });
+        pOro = MotorPadel.registrarPunto(pOro, { ganadorPareja: "pareja_A" });
+        assert(pOro.puntosCalculados[0].marcadorAntes === "0-0" && pOro.puntosCalculados[0].marcadorDespues === "15-0", "Texto marcador 0-0 -> 15-0", pOro.puntosCalculados[0].marcadorDespues);
+        pOro = MotorPadel.registrarPunto(pOro, { ganadorPareja: "pareja_A" });
+        pOro = MotorPadel.registrarPunto(pOro, { ganadorPareja: "pareja_A" });
+        assert(pOro.puntosCalculados[2].marcadorDespues === "40-0" && pOro.marcador.gamesA === 0, "Punto de oro: 40-0 no cierra el game", "Marcador=" + pOro.puntosCalculados[2].marcadorDespues + ", gamesA=" + pOro.marcador.gamesA);
+
+        let pDeuceOro = partidoBase({ setPorDefecto: { puntoDeOro: true, puntosParaGanarGame: 4 } });
+        for (let i = 0; i < 3; i++) {
+          pDeuceOro = MotorPadel.registrarPunto(pDeuceOro, { ganadorPareja: "pareja_A" });
+          pDeuceOro = MotorPadel.registrarPunto(pDeuceOro, { ganadorPareja: "pareja_B" });
+        }
+        assert(pDeuceOro.marcador.marcadorGameTexto === "40-40 (Iguales)", "Texto marcador 40-40 (Iguales)", pDeuceOro.marcador.marcadorGameTexto);
+        pDeuceOro = MotorPadel.registrarPunto(pDeuceOro, { ganadorPareja: "pareja_B" });
+        const ptOro = pDeuceOro.puntosCalculados.at(-1);
+        assert(ptOro.marcas.oro === true && ptOro.marcas.break === true && pDeuceOro.marcador.gamesB === 1, "Punto de oro al 40-40: gana al 4to punto y marca break para pareja que resta", JSON.stringify(ptOro.marcas));
+
+        let pVent = partidoBase({ setPorDefecto: { puntoDeOro: false, puntosParaGanarGame: 4 } });
+        pVent = MotorPadel.registrarPunto(pVent, { ganadorPareja: "pareja_A" });
+        pVent = MotorPadel.registrarPunto(pVent, { ganadorPareja: "pareja_B" });
+        pVent = MotorPadel.registrarPunto(pVent, { ganadorPareja: "pareja_A" });
+        pVent = MotorPadel.registrarPunto(pVent, { ganadorPareja: "pareja_A" });
+        assert(pVent.puntosCalculados.at(-1).marcadorDespues === "40-15", "Texto marcador 40-15 no dice Ventaja", pVent.puntosCalculados.at(-1).marcadorDespues);
+        pVent = MotorPadel.registrarPunto(pVent, { ganadorPareja: "pareja_B" });
+        pVent = MotorPadel.registrarPunto(pVent, { ganadorPareja: "pareja_B" });
+        pVent = MotorPadel.registrarPunto(pVent, { ganadorPareja: "pareja_A" });
+        assert(pVent.puntosCalculados.at(-1).marcadorDespues === "Ventaja A", "Texto marcador Ventaja A con ambos >= 3", pVent.puntosCalculados.at(-1).marcadorDespues);
+      })();
+
+      // Cantidad configurable de puntos para ganar un game
+      (() => {
+        let p3 = partidoBase({ setPorDefecto: { puntosParaGanarGame: 3, puntoDeOro: false } });
+        p3 = MotorPadel.registrarPunto(p3, { ganadorPareja: "pareja_A" });
+        p3 = MotorPadel.registrarPunto(p3, { ganadorPareja: "pareja_A" });
+        p3 = MotorPadel.registrarPunto(p3, { ganadorPareja: "pareja_A" });
+        assert(p3.marcador.gamesA === 1, "Puntos para ganar game configurable (3 puntos cierra game)", "Games A=" + p3.marcador.gamesA);
+      })();
+
+      // deshacer, rehacer, deshacer, deshacer + registrar nuevo evento invalida rehacer
+      (() => {
+        let p = partidoBase();
+        p = MotorPadel.registrarPunto(p, { ganadorPareja: "pareja_A" });
+        p = MotorPadel.registrarPunto(p, { ganadorPareja: "pareja_B" });
+
+        p = MotorPadel.deshacerUltimoEvento(p);
+        assert(p.puntosCalculados.length === 1 && MotorPadel.puedeRehacer(p) === true, "Secuencia undo/redo: tras 1er deshacer queda 1 pt y puedeRehacer=true", "Pts=" + p.puntosCalculados.length);
+
+        p = MotorPadel.rehacerEvento(p);
+        assert(p.puntosCalculados.length === 2, "Secuencia undo/redo: tras rehacer quedan 2 pts", "Pts=" + p.puntosCalculados.length);
+
+        p = MotorPadel.deshacerUltimoEvento(p);
+        p = MotorPadel.deshacerUltimoEvento(p);
+        assert(p.puntosCalculados.length === 0, "Secuencia undo/redo: deshacer, rehacer, deshacer, deshacer deja 0 pts", "Pts=" + p.puntosCalculados.length);
+
+        p = MotorPadel.rehacerEvento(p);
+        p = MotorPadel.deshacerUltimoEvento(p);
+        assert(MotorPadel.puedeRehacer(p) === true, "Antes de nuevo punto, puedeRehacer es true", "puedeRehacer=" + MotorPadel.puedeRehacer(p));
+        p = MotorPadel.registrarPunto(p, { ganadorPareja: "pareja_A" });
+        assert(MotorPadel.puedeRehacer(p) === false, "Al registrar punto nuevo tras deshacer, rehacer deja de estar disponible", "puedeRehacer=" + MotorPadel.puedeRehacer(p));
+      })();
+
+      // Corregir un punto viejo que cambia resultado de un game
+      (() => {
+        let p = partidoBase();
+        p = MotorPadel.registrarPunto(p, { ganadorPareja: "pareja_A", jugadorId: "santi", tipoJugada: "winner" });
+        p = MotorPadel.registrarPunto(p, { ganadorPareja: "pareja_A", jugadorId: "bruno", tipoJugada: "winner" });
+        p = MotorPadel.registrarPunto(p, { ganadorPareja: "pareja_A", jugadorId: "santi", tipoJugada: "winner" });
+        const pt4 = MotorPadel.registrarPunto(p, { ganadorPareja: "pareja_B", jugadorId: "tomas", tipoJugada: "error_no_forzado" });
+        const eventoPt4Id = pt4.puntosCalculados[3].eventoId;
+        const corregido = MotorPadel.corregirPunto(pt4, eventoPt4Id, { ganadorPareja: "pareja_A" });
+        assert(
+          corregido.marcador.gamesA === 1 && corregido.puntosCalculados[3].marcas.corregido === true,
+          "Corrección de punto viejo recalcula game y marca corregido",
+          "Games A=" + corregido.marcador.gamesA + ", corregido=" + corregido.puntosCalculados[3].marcas.corregido
+        );
+      })();
+
+      // Cierre manual de set con game a medio jugar y reversión
+      (() => {
+        let p = partidoBase();
+        p = ganarGame(p, "pareja_A");
+        p = MotorPadel.registrarPunto(p, { ganadorPareja: "pareja_B" });
+        p = MotorPadel.cerrarSetManual(p, { ganadorPareja: "pareja_A", motivo: "tiempo" });
+        const idCierre = p.sets[0].eventoCierreId;
+        p = MotorPadel.revertirCierreSet(p, idCierre);
+        assert(p.sets.length === 0 && p.marcador.gamesA === 1 && p.marcador.puntosGameB === 1, "Reversión de cierre manual conserva game y punto", "Games A=" + p.marcador.gamesA + ", pts B=" + p.marcador.puntosGameB);
+      })();
+
+      // Coherencia y exportar/importar/comparar
+      (() => {
+        let p = partidoBase({ cantidadSets: 3 });
+        for (let g = 0; g < 6; g++) p = ganarGame(p, "pareja_A");
+        for (let g = 0; g < 6; g++) p = ganarGame(p, "pareja_A");
+        const reImportado = MotorPadel.importarPartidoJSON(MotorPadel.exportarPartidoJSON(p));
+        const coincide =
+          reImportado.puntosCalculados.length === p.puntosCalculados.length &&
+          reImportado.marcador.totalGamesA === p.marcador.totalGamesA &&
+          reImportado.marcador.setsA === p.marcador.setsA &&
+          reImportado.ganador === p.ganador;
+        assert(coincide, "Coherencia de puntos/games/sets y exportar/importar/comparar", "Puntos=" + reImportado.puntosCalculados.length + ", Sets A=" + reImportado.marcador.setsA + ", Ganador=" + reImportado.ganador);
+      })();
+
+      const totalOk = resultados.filter((r) => r.ok).length;
+      const totalFail = resultados.filter((r) => !r.ok).length;
+
+      document.getElementById("resumen").innerHTML =
+        '<span class="badge badge-ok">Pasaron: ' + totalOk + '</span>' +
+        '<span class="badge badge-fail">Fallaron: ' + totalFail + '</span>' +
+        '<span class="badge" style="background:#334155;">Total: ' + resultados.length + '</span>';
+
+      document.getElementById("resultados").innerHTML = resultados
+        .map(
+          (r) =>
+            '<div class="test-item ' +
+            (r.ok ? "pass" : "fail") +
+            '"><strong>' +
+            (r.ok ? "✔ " : "✖ ") +
+            r.nombre +
+            '</strong><div class="detalle">' +
+            r.detalle +
+            "</div></div>"
+        )
+        .join("");
+    })();
+  </script>
+</body>
+</html>
