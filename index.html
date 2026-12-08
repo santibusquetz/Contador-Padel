@@ -21,6 +21,7 @@
     <button type="button" class="nav-btn" data-pantalla="nuevo">Nuevo partido</button>
     <button type="button" class="nav-btn" data-pantalla="vivo">Partido en vivo</button>
     <button type="button" class="nav-btn" data-pantalla="historial">Historial</button>
+    <button type="button" class="nav-btn" data-pantalla="papelera">Papelera</button>
     <button type="button" class="nav-btn" data-pantalla="estadisticas">Jugadores y estadísticas</button>
     <button type="button" class="nav-btn" data-pantalla="configuracion">Configuración</button>
   </nav>
@@ -62,15 +63,20 @@
           </div>
         </div>
 
+        <h3>Jugadores guardados (atajo para armar parejas)</h3>
+        <div id="atajoJugadoresGuardados" class="controles-secundarios"></div>
+
         <h3>Jugadores y parejas</h3>
         <div class="fila-grid">
           <div class="campo">
             <label for="jug1">Pareja A (●) — Jugador 1</label>
-            <input type="text" id="jug1" value="Santi" required />
+            <input type="text" id="jug1" value="Santi" list="listaJugadoresGuardados" required />
+            <input type="hidden" id="jug1Id" value="" />
           </div>
           <div class="campo">
             <label for="jug2">Pareja A (●) — Jugador 2</label>
-            <input type="text" id="jug2" value="Bruno" required />
+            <input type="text" id="jug2" value="Bruno" list="listaJugadoresGuardados" required />
+            <input type="hidden" id="jug2Id" value="" />
           </div>
           <div class="campo">
             <label for="colorParejaA">Color Pareja A</label>
@@ -81,17 +87,21 @@
         <div class="fila-grid">
           <div class="campo">
             <label for="jug3">Pareja B (▲) — Jugador 3</label>
-            <input type="text" id="jug3" value="Tomás" required />
+            <input type="text" id="jug3" value="Tomás" list="listaJugadoresGuardados" required />
+            <input type="hidden" id="jug3Id" value="" />
           </div>
           <div class="campo">
             <label for="jug4">Pareja B (▲) — Jugador 4</label>
-            <input type="text" id="jug4" value="Jero" required />
+            <input type="text" id="jug4" value="Jero" list="listaJugadoresGuardados" required />
+            <input type="hidden" id="jug4Id" value="" />
           </div>
           <div class="campo">
             <label for="colorParejaB">Color Pareja B</label>
             <input type="color" id="colorParejaB" value="#dc2626" />
           </div>
         </div>
+
+        <datalist id="listaJugadoresGuardados"></datalist>
 
         <div class="fila-grid">
           <div class="campo">
@@ -238,7 +248,6 @@
       </div>
 
       <div id="contenidoPartidoVivo" style="display:none;">
-        <!-- CARTEL DECISIÓN MAYORÍA DE SETS -->
         <div id="cartelMayoriaSets" class="cartel-decision" style="display:none;">
           <p id="textoMayoriaSets" style="margin-top:0; font-weight:800;"></p>
           <div class="controles-secundarios" style="margin-bottom:0;">
@@ -247,13 +256,11 @@
           </div>
         </div>
 
-        <!-- CARTEL ELEGIR SACADOR GAME 2 -->
         <div id="cartelSacadorGame2" class="cartel-decision" style="display:none;">
           <p style="margin-top:0; font-weight:800;">Terminó el primer game. ¿Quién saca ahora?</p>
           <div id="botonesSacadorGame2" class="controles-secundarios" style="margin-bottom:0;"></div>
         </div>
 
-        <!-- CARTEL INICIO SET NUEVO -->
         <div id="cartelInicioSetNuevo" class="cartel-decision" style="display:none;">
           <p id="textoInicioSetNuevo" style="margin-top:0; font-weight:800;"></p>
           <div class="controles-secundarios" style="margin-bottom:0;">
@@ -290,7 +297,7 @@
           <div id="vivoInfoSaque" class="muted" style="margin-top: 10px; font-weight: 700;"></div>
         </div>
 
-        <!-- ASISTENTE MODO DETALLADO (ANTES DE CONTAR EL PUNTO) -->
+        <!-- ASISTENTE MODO DETALLADO -->
         <div id="asistenteDetalladoBox" class="panel-detallado-asistente" style="display:none;">
           <strong id="tituloAsistenteDetallado">¿Cómo se ganó el punto?</strong>
           <div id="pasoTipoDetallado" class="opciones-detallado-grid">
@@ -329,29 +336,99 @@
           <button type="button" id="btnRehacer" class="btn">Rehacer</button>
           <button type="button" id="btnEditarSacadorModal" class="btn">Editar sacador</button>
           <button type="button" id="btnAjustesVivoModal" class="btn">Ajustes</button>
+          <button type="button" id="btnVerPuntoAPuntoVivo" class="btn">Punto a punto</button>
           <button type="button" id="btnCerrarSetModal" class="btn btn-advertencia">Cerrar set</button>
           <button type="button" id="btnFinalizarPartidoModal" class="btn btn-peligro">Finalizar partido</button>
         </div>
       </div>
-    </section>
 
-    <!-- OTRAS PANTALLAS -->
-    <section id="pantalla-historial" class="pantalla" style="display:none;">
-      <div class="tarjeta">
-        <h2>Historial (Fase 3)</h2>
-        <p class="muted">En esta fase se guardan automáticamente los partidos en tu dispositivo. El punto a punto, filtros y papelera vienen en la Fase 3.</p>
-        <div id="listaBasicaPartidos"></div>
+      <!-- DESARROLLO PUNTO A PUNTO -->
+      <div id="panelPuntoAPunto" class="tarjeta" style="display:none;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <h3 style="margin:0;">Desarrollo punto a punto</h3>
+          <button type="button" id="btnCerrarPanelPuntoAPunto" class="btn">Cerrar vista</button>
+        </div>
+        <p id="resumenSetGamePuntoAPunto" class="muted"></p>
+
+        <div class="fila-grid">
+          <div class="campo">
+            <label for="selectorSetPuntoAPunto">Set</label>
+            <select id="selectorSetPuntoAPunto"></select>
+          </div>
+          <div class="campo">
+            <label for="selectorGamePuntoAPunto">Game / Tie-break</label>
+            <select id="selectorGamePuntoAPunto"></select>
+          </div>
+        </div>
+
+        <div id="listaPuntosGameSeleccionado"></div>
       </div>
     </section>
 
+    <!-- PANTALLA HISTORIAL -->
+    <section id="pantalla-historial" class="pantalla" style="display:none;">
+      <div class="tarjeta">
+        <h2>Historial de partidos</h2>
+
+        <div class="fila-grid">
+          <div class="campo">
+            <label for="filtroJugadorInput">Buscar por jugador</label>
+            <input type="text" id="filtroJugadorInput" placeholder="Ej: Santi, Bruno..." />
+          </div>
+          <div class="campo">
+            <label for="filtroEstadoSelect">Estado</label>
+            <select id="filtroEstadoSelect">
+              <option value="todos">Todos los estados</option>
+              <option value="en_curso">En curso</option>
+              <option value="completado">Completado</option>
+              <option value="finalizado_anticipadamente">Finalizado anticipadamente</option>
+              <option value="abandonado">Abandonado</option>
+              <option value="interrumpido">Interrumpido</option>
+              <option value="sin_ganador_determinado">Sin ganador determinado</option>
+            </select>
+          </div>
+          <div class="campo">
+            <label for="filtroFechaDesde">Desde</label>
+            <input type="date" id="filtroFechaDesde" />
+          </div>
+          <div class="campo">
+            <label for="filtroFechaHasta">Hasta</label>
+            <input type="date" id="filtroFechaHasta" />
+          </div>
+        </div>
+
+        <div id="listaHistorialPartidos"></div>
+      </div>
+    </section>
+
+    <!-- PANTALLA PAPELERA -->
+    <section id="pantalla-papelera" class="pantalla" style="display:none;">
+      <div class="tarjeta">
+        <h2>Papelera</h2>
+        <p class="muted">
+          Los partidos borrados quedan acá hasta que los restaures o los elimines definitivamente. No entran en el historial ni en estadísticas.
+        </p>
+        <div id="listaPapeleraPartidos"></div>
+      </div>
+    </section>
+
+    <!-- PANTALLA JUGADORES Y ESTADÍSTICAS -->
     <section id="pantalla-estadisticas" class="pantalla" style="display:none;">
       <div class="tarjeta">
-        <h2>Jugadores y estadísticas (vista previa winners)</h2>
-        <p class="muted">Las estadísticas completas vienen en la Fase 4. Acá ya podés ver los Winners totales y cuántos fueron por tres (x3) y por cuatro (x4) del partido activo.</p>
+        <h2>Jugadores guardados</h2>
+        <p class="muted">
+          Cada jugador tiene su ID interno. Si cambiás su nombre acá, se actualiza en todos sus partidos.
+        </p>
+        <div id="listaJugadoresCatalogo"></div>
+      </div>
+
+      <div class="tarjeta">
+        <h2>Winners y jugadas del partido activo</h2>
         <div id="resumenWinnersActivo"></div>
       </div>
     </section>
 
+    <!-- PANTALLA CONFIGURACIÓN -->
     <section id="pantalla-configuracion" class="pantalla" style="display:none;">
       <div class="tarjeta">
         <h2>Configuración y almacenamiento</h2>
@@ -375,6 +452,54 @@
     </section>
   </main>
 
+  <!-- MODAL CORREGIR PUNTO CON SIMULACIÓN PREVIA -->
+  <div id="modalCorregirPunto" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h3>Corregir punto</h3>
+      <p id="infoPuntoACorregir" class="muted"></p>
+
+      <div class="campo">
+        <label for="corrParejaSelect">Pareja ganadora del punto</label>
+        <select id="corrParejaSelect">
+          <option value="pareja_A">Pareja A</option>
+          <option value="pareja_B">Pareja B</option>
+        </select>
+      </div>
+
+      <div class="campo">
+        <label for="corrTipoSelect">Tipo de jugada</label>
+        <select id="corrTipoSelect">
+          <option value="">Sin clasificar</option>
+          <option value="winner">Winner</option>
+          <option value="error_no_forzado">Error no forzado</option>
+          <option value="error_forzado">Error forzado</option>
+          <option value="otro">Otro</option>
+        </select>
+      </div>
+
+      <div class="campo">
+        <label for="corrVarianteSelect">Variante (solo para winner)</label>
+        <select id="corrVarianteSelect">
+          <option value="">Ninguna (winner común)</option>
+          <option value="por_tres">Por tres (x3)</option>
+          <option value="por_cuatro">Por cuatro (x4)</option>
+        </select>
+      </div>
+
+      <div class="campo">
+        <label for="corrJugadorSelect">Jugador responsable</label>
+        <select id="corrJugadorSelect"></select>
+      </div>
+
+      <div id="vistaPreviaCorreccionBox" class="banner-aviso"></div>
+
+      <div class="controles-secundarios">
+        <button type="button" id="btnConfirmarCorreccionPunto" class="btn btn-primario">Confirmar corrección</button>
+        <button type="button" id="btnCancelarCorreccionPunto" class="btn">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL PARTIDO SIN TERMINAR AL ABRIR -->
   <div id="modalRecuperar" class="modal-backdrop" role="dialog" aria-modal="true">
     <div class="modal-card">
@@ -387,14 +512,14 @@
         <button type="button" id="btnModalDescartar" class="btn btn-peligro">Descartar</button>
       </div>
       <div id="confirmarDescartarBox" style="display:none; margin-top:10px;" class="banner-aviso">
-        <p style="margin-top:0;"><strong>¿Seguro que querés descartar este partido sin terminar?</strong> Se borrará de este dispositivo.</p>
-        <button type="button" id="btnConfirmarDescartarDefinitivo" class="btn btn-peligro">Sí, descartar</button>
+        <p style="margin-top:0;"><strong>¿Seguro que querés descartar este partido sin terminar?</strong> Se enviará a la papelera.</p>
+        <button type="button" id="btnConfirmarDescartarDefinitivo" class="btn btn-peligro">Sí, mover a papelera</button>
         <button type="button" id="btnCancelarDescartar" class="btn">Cancelar</button>
       </div>
     </div>
   </div>
 
-  <!-- MODAL AJUSTES EN VIVO (PUNTOS TIE-BREAK / SUPER TIE-BREAK) -->
+  <!-- MODAL AJUSTES EN VIVO -->
   <div id="modalAjustesVivo" class="modal-backdrop" role="dialog" aria-modal="true">
     <div class="modal-card">
       <h3>Ajustes del set actual</h3>
@@ -511,6 +636,18 @@
     </div>
   </div>
 
+  <!-- MODAL CONFIRMACIÓN BORRAR / ELIMINAR DEFINITIVO -->
+  <div id="modalConfirmarAccion" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h3 id="tituloModalConfirmar">Confirmar acción</h3>
+      <p id="textoModalConfirmar" class="muted"></p>
+      <div class="controles-secundarios">
+        <button type="button" id="btnAceptarConfirmarAccion" class="btn btn-peligro">Confirmar</button>
+        <button type="button" id="btnCancelarConfirmarAccion" class="btn">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
   <script src="motor.js"></script>
   <script>
     (function () {
@@ -520,13 +657,17 @@
       const DB_VERSION = 1;
       const STORE_PARTIDOS = "partidos";
       const LS_RESPALDO_PARTIDOS = "contador_padel_respaldo_partidos_v1";
+      const LS_JUGADORES = "contador_padel_jugadores_v1";
       const LS_PREFS = "contador_padel_prefs_v1";
 
       let dbInstance = null;
       let partidosCache = [];
+      let jugadoresCatalogo = [];
       let partidoActivoId = null;
       let modoDetallado = false;
-      let puntoPendienteDetallado = null; // { parejaId, tipoJugada, variante }
+      let puntoPendienteDetallado = null;
+      let eventoPuntoEditandoId = null;
+      let accionConfirmarCallback = null;
       let wakeLockSentinel = null;
       let inicioCronometroMs = null;
 
@@ -557,6 +698,67 @@
         } else {
           html.removeAttribute("data-tema");
         }
+      }
+
+      function guardarCatalogoJugadores() {
+        try {
+          localStorage.setItem(LS_JUGADORES, JSON.stringify(jugadoresCatalogo));
+        } catch (_) {}
+      }
+
+      function cargarCatalogoJugadores() {
+        try {
+          const raw = localStorage.getItem(LS_JUGADORES);
+          if (raw) {
+            const arr = JSON.parse(raw);
+            if (Array.isArray(arr)) jugadoresCatalogo = arr;
+          }
+        } catch (_) {}
+
+        if (jugadoresCatalogo.length === 0) {
+          jugadoresCatalogo = [
+            { id: "jug_santi", nombre: "Santi" },
+            { id: "jug_bruno", nombre: "Bruno" },
+            { id: "jug_tomas", nombre: "Tomás" },
+            { id: "jug_jero", nombre: "Jero" }
+          ];
+        }
+
+        // Sincronizar con jugadores presentes en partidos guardados
+        for (const p of partidosCache) {
+          for (const j of p.jugadores || []) {
+            if (!jugadoresCatalogo.some((x) => x.id === j.id)) {
+              jugadoresCatalogo.push({ id: j.id, nombre: j.nombre });
+            }
+          }
+        }
+        guardarCatalogoJugadores();
+      }
+
+      function asegurarJugadorEnCatalogo(idSugerido, nombre) {
+        const nom = String(nombre || "").trim();
+        if (!nom) return { id: idSugerido || "jug_" + Date.now().toString(36), nombre: "Jugador" };
+        if (idSugerido) {
+          const existentePorId = jugadoresCatalogo.find((j) => j.id === idSugerido);
+          if (existentePorId) {
+            existentePorId.nombre = nom;
+            guardarCatalogoJugadores();
+            return { id: existentePorId.id, nombre: existentePorId.nombre };
+          }
+        }
+        const existentePorNombre = jugadoresCatalogo.find(
+          (j) => j.nombre.toLowerCase() === nom.toLowerCase()
+        );
+        if (existentePorNombre) {
+          return { id: existentePorNombre.id, nombre: existentePorNombre.nombre };
+        }
+        const nuevo = {
+          id: idSugerido || "jug_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6),
+          nombre: nom
+        };
+        jugadoresCatalogo.push(nuevo);
+        guardarCatalogoJugadores();
+        return nuevo;
       }
 
       function abrirIndexedDB() {
@@ -636,7 +838,7 @@
         return repro;
       }
 
-      async function borrarPartidoDePersistencia(partidoId) {
+      async function borrarPartidoDefinitivoEnPersistencia(partidoId) {
         partidosCache = partidosCache.filter((p) => p.id !== partidoId);
         guardarRespaldoLocalStorage(partidosCache);
         if (dbInstance) {
@@ -701,7 +903,7 @@
       }
 
       async function actualizarWakeLock(partido) {
-        const debeMantener = Boolean(partido && partido.estado === "en_curso");
+        const debeMantener = Boolean(partido && partido.estado === "en_curso" && !partido.enPapelera);
         if (debeMantener && "wakeLock" in navigator && navigator.wakeLock.request) {
           try {
             if (!wakeLockSentinel) {
@@ -724,6 +926,13 @@
         return partidosCache.find((p) => p.id === partidoActivoId) || null;
       }
 
+      function pedirConfirmacion(titulo, texto, onAceptar) {
+        accionConfirmarCallback = onAceptar;
+        document.getElementById("tituloModalConfirmar").textContent = titulo;
+        document.getElementById("textoModalConfirmar").textContent = texto;
+        document.getElementById("modalConfirmarAccion").classList.add("abierto");
+      }
+
       function mostrarPantalla(nombrePantalla) {
         document.querySelectorAll(".pantalla").forEach((sec) => {
           sec.style.display = sec.id === "pantalla-" + nombrePantalla ? "block" : "none";
@@ -731,13 +940,72 @@
         document.querySelectorAll(".nav-btn[data-pantalla]").forEach((btn) => {
           btn.classList.toggle("activo", btn.getAttribute("data-pantalla") === nombrePantalla);
         });
-        if (nombrePantalla === "historial") renderizarHistorialBasico();
-        if (nombrePantalla === "estadisticas") renderizarVistaPreviaWinners();
+        if (nombrePantalla === "nuevo") renderizarControlesJugadoresGuardados();
+        if (nombrePantalla === "historial") renderizarHistorial();
+        if (nombrePantalla === "papelera") renderizarPapelera();
+        if (nombrePantalla === "estadisticas") {
+          renderizarCatalogoJugadores();
+          renderizarVistaPreviaWinners();
+        }
         if (nombrePantalla === "vivo") {
           renderizarPartidoVivo();
           actualizarWakeLock(obtenerPartidoActivo());
         } else {
           actualizarWakeLock(null);
+        }
+      }
+
+      function renderizarControlesJugadoresGuardados() {
+        const dl = document.getElementById("listaJugadoresGuardados");
+        const cont = document.getElementById("atajoJugadoresGuardados");
+        if (dl) {
+          dl.innerHTML = jugadoresCatalogo
+            .map((j) => '<option value="' + j.nombre.replace(/"/g, "&quot;") + '"></option>')
+            .join("");
+        }
+        if (cont) {
+          cont.innerHTML = jugadoresCatalogo
+            .map(
+              (j) =>
+                '<button type="button" class="btn" data-usar-jugador-id="' +
+                j.id +
+                '" data-usar-jugador-nombre="' +
+                j.nombre.replace(/"/g, "&quot;") +
+                '">+ ' +
+                j.nombre +
+                "</button>"
+            )
+            .join("");
+
+          cont.querySelectorAll("[data-usar-jugador-id]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const jid = btn.getAttribute("data-usar-jugador-id");
+              const jnom = btn.getAttribute("data-usar-jugador-nombre");
+              const campos = [
+                { inp: "jug1", hid: "jug1Id" },
+                { inp: "jug2", hid: "jug2Id" },
+                { inp: "jug3", hid: "jug3Id" },
+                { inp: "jug4", hid: "jug4Id" }
+              ];
+              for (const c of campos) {
+                const elHid = document.getElementById(c.hid);
+                if (elHid.value === jid) return;
+              }
+              for (const c of campos) {
+                const elInp = document.getElementById(c.inp);
+                const elHid = document.getElementById(c.hid);
+                if (!elInp.value.trim()) {
+                  elInp.value = jnom;
+                  elHid.value = jid;
+                  sincronizarSelectorSacador();
+                  return;
+                }
+              }
+              document.getElementById("jug1").value = jnom;
+              document.getElementById("jug1Id").value = jid;
+              sincronizarSelectorSacador();
+            });
+          });
         }
       }
 
@@ -837,8 +1105,24 @@
       }
 
       function nombreJugadorPorId(partido, jugId) {
-        const j = partido.jugadores.find((x) => x.id === jugId);
-        return j ? j.nombre : "Jugador";
+        const j = (partido.jugadores || []).find((x) => x.id === jugId);
+        return j ? j.nombre : jugId ? "Jugador" : "Sin asignar";
+      }
+
+      function etiquetaTipoYVariante(tipoJugada, variante) {
+        if (!tipoJugada) return "Sin detalle";
+        const mapa = {
+          winner: "Winner",
+          error_no_forzado: "Error no forzado",
+          error_forzado: "Error forzado",
+          otro: "Otro"
+        };
+        const base = mapa[tipoJugada] || tipoJugada;
+        if (tipoJugada === "winner") {
+          if (variante === "por_tres") return base + " · Por tres (x3)";
+          if (variante === "por_cuatro") return base + " · Por cuatro (x4)";
+        }
+        return base;
       }
 
       function cerrarAsistenteDetallado() {
@@ -889,7 +1173,7 @@
         const p = obtenerPartidoActivo();
         const sinPartido = document.getElementById("sinPartidoVivo");
         const conPartido = document.getElementById("contenidoPartidoVivo");
-        if (!p) {
+        if (!p || p.enPapelera) {
           sinPartido.style.display = "block";
           conPartido.style.display = "none";
           return;
@@ -900,7 +1184,6 @@
         const parA = p.parejas[0];
         const parB = p.parejas[1];
 
-        // Cartel decisión mayoría de sets
         const cartelMayoria = document.getElementById("cartelMayoriaSets");
         if (p.estado === "en_curso" && p.pendienteDecisionMayoriaSets) {
           const info = p.pendienteDecisionMayoriaSets;
@@ -913,7 +1196,6 @@
           cartelMayoria.style.display = "none";
         }
 
-        // Cartel elegir sacador en game 2
         const cartelG2 = document.getElementById("cartelSacadorGame2");
         if (p.pendienteElegirSacadorGame2) {
           const parRival = p.parejas.find((x) => x.id === p.marcador.parejaSacadora) || parB;
@@ -950,7 +1232,6 @@
           cartelG2.style.display = "none";
         }
 
-        // Cartel inicio de set nuevo
         const cartelSetNuevo = document.getElementById("cartelInicioSetNuevo");
         if (p.pendienteCambioSaqueNuevoSet) {
           document.getElementById("textoInicioSetNuevo").textContent =
@@ -989,18 +1270,22 @@
         const restadorParejaNombre =
           p.marcador.parejaRestadora === parA.id ? parA.nombre : parB.nombre;
 
+        // Cada fila muestra únicamente los puntos individuales de esa pareja
+        const ptsFilaA = p.estado === "en_curso" ? p.marcador.puntosIndividualesA : "-";
+        const ptsFilaB = p.estado === "en_curso" ? p.marcador.puntosIndividualesB : "-";
+
         document.getElementById("cuerpoMarcadorVivo").innerHTML =
           "<tr>" +
           "<td><strong>● " + parA.nombre + "</strong>" + (sacaA ? '<span class="indicador-saque">SACA</span>' : "") + "</td>" +
           "<td><strong>" + p.marcador.setsA + "</strong></td>" +
           "<td>" + (setsStrA || "0") + "</td>" +
-          '<td class="puntos-gigantes">' + (p.estado === "en_curso" ? p.marcador.marcadorGameTexto.split(" ")[0] : "-") + "</td>" +
+          '<td class="puntos-gigantes">' + ptsFilaA + "</td>" +
           "</tr>" +
           "<tr>" +
           "<td><strong>▲ " + parB.nombre + "</strong>" + (sacaB ? '<span class="indicador-saque">SACA</span>' : "") + "</td>" +
           "<td><strong>" + p.marcador.setsB + "</strong></td>" +
           "<td>" + (setsStrB || "0") + "</td>" +
-          '<td class="puntos-gigantes">' + (p.estado === "en_curso" ? p.marcador.marcadorGameTexto : "-") + "</td>" +
+          '<td class="puntos-gigantes">' + ptsFilaB + "</td>" +
           "</tr>";
 
         const tbActivoEnGame = Boolean(
@@ -1025,7 +1310,7 @@
 
         document.getElementById("vivoInfoSaque").textContent =
           p.estado === "en_curso"
-            ? "Saca: " + sacadorNombre + " · Resta pareja: " + restadorParejaNombre + " · Marcador game: " + p.marcador.marcadorGameTexto
+            ? "Saca: " + sacadorNombre + " · Resta pareja: " + restadorParejaNombre + " · Game: " + p.marcador.marcadorGameTexto
             : "Partido cerrado (" + p.estado + ")" + (p.ganador ? " · Ganador: " + (p.ganador === parA.id ? parA.nombre : parB.nombre) : "");
 
         document.getElementById("btnModoRegistro").textContent =
@@ -1041,21 +1326,283 @@
         document.getElementById("btnCerrarSetModal").disabled = bloqueado;
         document.getElementById("btnFinalizarPartidoModal").disabled = bloqueado;
 
+        if (document.getElementById("panelPuntoAPunto").style.display !== "none") {
+          renderizarSelectoresPuntoAPunto();
+        }
+
         renderizarInicio();
+      }
+
+      // DESARROLLO PUNTO A PUNTO
+      function obtenerSetsDisponiblesParaVista(partido) {
+        const lista = [];
+        for (const s of partido.sets || []) {
+          lista.push(s);
+        }
+        if (partido.setEnCurso) {
+          const copia = JSON.parse(JSON.stringify(partido.setEnCurso));
+          copia.games = copia.games.slice();
+          if (partido.gameEnCurso && partido.gameEnCurso.puntos.length > 0) {
+            const gActual = JSON.parse(JSON.stringify(partido.gameEnCurso));
+            gActual.incompleto = true;
+            copia.games.push(gActual);
+          }
+          lista.push(copia);
+        }
+        return lista;
+      }
+
+      function renderizarSelectoresPuntoAPunto() {
+        const p = obtenerPartidoActivo();
+        if (!p) return;
+        const setsDisp = obtenerSetsDisponiblesParaVista(p);
+        const selSet = document.getElementById("selectorSetPuntoAPunto");
+        const prevSet = parseInt(selSet.value, 10);
+
+        selSet.innerHTML = setsDisp
+          .map((s) => {
+            const ganTxt =
+              s.ganador === "pareja_A"
+                ? " · Ganó " + p.parejas[0].nombre
+                : s.ganador === "pareja_B"
+                ? " · Ganó " + p.parejas[1].nombre
+                : " · En juego";
+            const manualTxt = s.cierreManual ? " [Cerrado a mano]" : "";
+            return (
+              '<option value="' +
+              s.numero +
+              '">Set ' +
+              s.numero +
+              " (" +
+              s.gamesA +
+              "-" +
+              s.gamesB +
+              ")" +
+              ganTxt +
+              manualTxt +
+              "</option>"
+            );
+          })
+          .join("");
+
+        if (setsDisp.some((s) => s.numero === prevSet)) {
+          selSet.value = String(prevSet);
+        } else if (setsDisp.length > 0) {
+          selSet.value = String(setsDisp[setsDisp.length - 1].numero);
+        }
+
+        renderizarSelectorGamesYListaPuntos();
+      }
+
+      function renderizarSelectorGamesYListaPuntos() {
+        const p = obtenerPartidoActivo();
+        if (!p) return;
+        const setsDisp = obtenerSetsDisponiblesParaVista(p);
+        const numSet = parseInt(document.getElementById("selectorSetPuntoAPunto").value, 10) || 1;
+        const setObj = setsDisp.find((s) => s.numero === numSet) || setsDisp[0];
+
+        const selGame = document.getElementById("selectorGamePuntoAPunto");
+        const prevGame = parseInt(selGame.value, 10);
+        const gamesDelSet = setObj ? setObj.games || [] : [];
+
+        selGame.innerHTML = gamesDelSet
+          .map((g) => {
+            const tipoGameLabel = g.esSuperTieBreak
+              ? "Súper Tie-Break"
+              : g.esTieBreak
+              ? "Tie-Break"
+              : "Game " + g.gameNumero;
+            const estadoGameLabel = g.incompleto
+              ? " [Incompleto]"
+              : g.ganador === "pareja_A"
+              ? " (" + p.parejas[0].nombre + ")"
+              : g.ganador === "pareja_B"
+              ? " (" + p.parejas[1].nombre + ")"
+              : "";
+            return (
+              '<option value="' +
+              g.gameNumero +
+              '">' +
+              tipoGameLabel +
+              estadoGameLabel +
+              "</option>"
+            );
+          })
+          .join("");
+
+        if (gamesDelSet.some((g) => g.gameNumero === prevGame)) {
+          selGame.value = String(prevGame);
+        } else if (gamesDelSet.length > 0) {
+          selGame.value = String(gamesDelSet[gamesDelSet.length - 1].gameNumero);
+        }
+
+        const numGame = parseInt(selGame.value, 10) || 1;
+        const gameObj = gamesDelSet.find((g) => g.gameNumero === numGame);
+
+        const setManualTag = setObj && setObj.cierreManual ? " · Set cerrado a mano" : "";
+        const gameIncTag = gameObj && gameObj.incompleto ? " · Game incompleto" : "";
+        const gameEspTag =
+          gameObj && (gameObj.esTieBreak || gameObj.esSuperTieBreak)
+            ? gameObj.esSuperTieBreak
+              ? " · Súper tie-break"
+              : " · Tie-break"
+            : "";
+
+        document.getElementById("resumenSetGamePuntoAPunto").textContent =
+          "Set " +
+          numSet +
+          " (" +
+          (setObj ? setObj.gamesA + "-" + setObj.gamesB : "0-0") +
+          setManualTag +
+          ") · Game " +
+          numGame +
+          gameEspTag +
+          gameIncTag +
+          " — Tocá un punto para corregirlo.";
+
+        const contPuntos = document.getElementById("listaPuntosGameSeleccionado");
+        const puntos = gameObj ? gameObj.puntos || [] : [];
+        if (puntos.length === 0) {
+          contPuntos.innerHTML = '<p class="muted">No hay puntos registrados en este game.</p>';
+          return;
+        }
+
+        contPuntos.innerHTML = puntos
+          .map((pt) => {
+            const ganNom =
+              pt.ganadorPareja === "pareja_A" ? p.parejas[0].nombre : p.parejas[1].nombre;
+            const jugNom = pt.jugadorId ? nombreJugadorPorId(p, pt.jugadorId) : "Sin jugador";
+            const sacNom = nombreJugadorPorId(p, pt.sacadorId);
+            const tipoTxt = etiquetaTipoYVariante(pt.tipoJugada, pt.variante);
+
+            const marcas = [];
+            if (pt.marcas && pt.marcas.break) marcas.push("Break");
+            if (pt.marcas && pt.marcas.oro) marcas.push("Punto de oro");
+            if (pt.marcas && pt.marcas.decisivo) marcas.push("Decisivo");
+            if (pt.marcas && pt.marcas.corregido) marcas.push("Corregido");
+
+            let origHtml = "";
+            if (pt.marcas && pt.marcas.corregido && pt.marcas.detalleOriginal) {
+              const orig = pt.marcas.detalleOriginal;
+              const origGan =
+                orig.ganadorPareja === "pareja_A" ? p.parejas[0].nombre : p.parejas[1].nombre;
+              const origJug = orig.jugadorId ? nombreJugadorPorId(p, orig.jugadorId) : "Sin jugador";
+              origHtml =
+                '<div class="muted" style="margin-top:4px; font-size:0.82rem;">Original: ' +
+                origGan +
+                " · " +
+                origJug +
+                " · " +
+                etiquetaTipoYVariante(orig.tipoJugada, orig.variante) +
+                "</div>";
+            }
+
+            return (
+              '<div class="punto-fila-card" data-editar-punto-id="' +
+              pt.eventoId +
+              '">' +
+              '<div style="display:flex; justify-content:space-between; gap:8px;">' +
+              "<strong>#" +
+              pt.numero +
+              " · " +
+              pt.marcadorAntes +
+              " → " +
+              pt.marcadorDespues +
+              "</strong>" +
+              "<span><strong>Ganó:</strong> " +
+              ganNom +
+              "</span>" +
+              "</div>" +
+              '<div class="muted" style="margin-top:4px;">Jugador: <strong>' +
+              jugNom +
+              "</strong> · Tipo: <strong>" +
+              tipoTxt +
+              "</strong> · Sacaba: " +
+              sacNom +
+              "</div>" +
+              '<div style="margin-top:6px;">' +
+              marcas.map((m) => '<span class="pill-marca">' + m + "</span>").join("") +
+              "</div>" +
+              origHtml +
+              "</div>"
+            );
+          })
+          .join("");
+
+        contPuntos.querySelectorAll("[data-editar-punto-id]").forEach((card) => {
+          card.addEventListener("click", () => {
+            abrirModalCorregirPunto(card.getAttribute("data-editar-punto-id"));
+          });
+        });
+      }
+
+      function actualizarVistaPreviaCorreccion() {
+        const p = obtenerPartidoActivo();
+        if (!p || !eventoPuntoEditandoId) return;
+        const cambios = {
+          ganadorPareja: document.getElementById("corrParejaSelect").value,
+          tipoJugada: document.getElementById("corrTipoSelect").value || null,
+          variante: document.getElementById("corrVarianteSelect").value || null,
+          jugadorId: document.getElementById("corrJugadorSelect").value || null
+        };
+        const sim = MotorPadel.simularCorreccionPunto(p, eventoPuntoEditandoId, cambios);
+        const box = document.getElementById("vistaPreviaCorreccionBox");
+        if (sim.cambiosMarcador.length === 0) {
+          box.innerHTML =
+            "<strong>Impacto en marcador:</strong> No cambia el marcador del game ni el resultado de sets. Se guardará con marca de corregido.";
+        } else {
+          box.innerHTML =
+            "<strong>Aviso de cambios en el marcador:</strong><br>• " +
+            sim.cambiosMarcador.join("<br>• ") +
+            "<br><span class='muted'>Al confirmar, el motor recalcula automáticamente y podés deshacer si querés.</span>";
+        }
+      }
+
+      function abrirModalCorregirPunto(eventoPuntoId) {
+        const p = obtenerPartidoActivo();
+        if (!p) return;
+        const pt = p.puntosCalculados.find((x) => x.eventoId === eventoPuntoId);
+        if (!pt) return;
+
+        eventoPuntoEditandoId = eventoPuntoId;
+        document.getElementById("infoPuntoACorregir").textContent =
+          "Punto #" +
+          pt.numero +
+          " (Set " +
+          pt.set +
+          ", Game " +
+          pt.game +
+          ", " +
+          pt.marcadorAntes +
+          " → " +
+          pt.marcadorDespues +
+          ")";
+
+        document.getElementById("corrParejaSelect").value = pt.ganadorPareja || "pareja_A";
+        document.getElementById("corrTipoSelect").value = pt.tipoJugada || "";
+        document.getElementById("corrVarianteSelect").value = pt.variante || "";
+
+        const selJug = document.getElementById("corrJugadorSelect");
+        selJug.innerHTML =
+          '<option value="">Sin asignar</option>' +
+          p.jugadores
+            .map((j) => '<option value="' + j.id + '">' + j.nombre + "</option>")
+            .join("");
+        selJug.value = pt.jugadorId || "";
+
+        actualizarVistaPreviaCorreccion();
+        document.getElementById("modalCorregirPunto").classList.add("abierto");
       }
 
       async function manejarToquePareja(parejaId) {
         const p = obtenerPartidoActivo();
         if (!p || p.estado !== "en_curso") return;
-
         if (!modoDetallado) {
           const actualizado = MotorPadel.registrarPunto(p, { ganadorPareja: parejaId });
           await guardarPartidoEnPersistencia(actualizado);
           renderizarPartidoVivo();
           return;
         }
-
-        // Modo detallado: abrir asistente antes de contar el punto
         abrirAsistenteDetallado(p, parejaId);
       }
 
@@ -1063,7 +1610,7 @@
         const p = obtenerPartidoActivo();
         const el = document.getElementById("resumenPartidoActivo");
         if (!el) return;
-        if (!p) {
+        if (!p || p.enPapelera) {
           el.textContent = "No hay ningún partido activo ahora.";
           return;
         }
@@ -1083,34 +1630,266 @@
           " puntos registrados)";
       }
 
-      function renderizarHistorialBasico() {
-        const cont = document.getElementById("listaBasicaPartidos");
+      function renderizarHistorial() {
+        const cont = document.getElementById("listaHistorialPartidos");
         if (!cont) return;
-        if (partidosCache.length === 0) {
-          cont.innerHTML = '<p class="muted">Todavía no hay partidos guardados.</p>';
+
+        const filtros = {
+          jugador: document.getElementById("filtroJugadorInput").value,
+          estado: document.getElementById("filtroEstadoSelect").value,
+          fechaDesde: document.getElementById("filtroFechaDesde").value,
+          fechaHasta: document.getElementById("filtroFechaHasta").value
+        };
+
+        const filtrados = MotorPadel.filtrarPartidosHistorial(partidosCache, filtros);
+        if (filtrados.length === 0) {
+          cont.innerHTML = '<p class="muted">No hay partidos que coincidan con el filtro.</p>';
           return;
         }
-        cont.innerHTML = partidosCache
+
+        cont.innerHTML = filtrados
+          .map((p) => {
+            const fechaCortada = String(p.fechaHora || "").replace("T", " ").slice(0, 16);
+            const jugNombres = (p.jugadores || []).map((j) => j.nombre).join(", ");
+            const resultadoSets =
+              p.sets.map((s) => s.gamesA + "-" + s.gamesB).join(", ") ||
+              p.marcador.setsA + "-" + p.marcador.setsB;
+            const ganadorTxt =
+              p.ganador === "pareja_A"
+                ? p.parejas[0].nombre
+                : p.ganador === "pareja_B"
+                ? p.parejas[1].nombre
+                : "Sin ganador";
+
+            const checkedAttr = p.cuentaParaVictoriasEfectiva ? "checked" : "";
+
+            return (
+              '<div class="partido-item-card">' +
+              '<div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">' +
+              "<strong>" +
+              p.parejas[0].nombre +
+              " vs " +
+              p.parejas[1].nombre +
+              "</strong>" +
+              '<span class="muted">' +
+              fechaCortada +
+              "</span>" +
+              "</div>" +
+              '<div class="muted" style="margin-top:4px;">Jugadores: ' +
+              jugNombres +
+              "</div>" +
+              '<div style="margin-top:6px;">Resultado sets: <strong>' +
+              resultadoSets +
+              "</strong> · Estado: <strong>" +
+              p.estado +
+              "</strong> · Ganador: <strong>" +
+              ganadorTxt +
+              "</strong></div>" +
+              '<div style="margin-top:8px;">' +
+              '<label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-weight:700;">' +
+              '<input type="checkbox" data-hist-cuenta-victorias="' +
+              p.id +
+              '" ' +
+              checkedAttr +
+              ' style="width:auto; min-height:auto;" />' +
+              "Cuenta para victorias y derrotas" +
+              "</label>" +
+              "</div>" +
+              '<div class="controles-secundarios" style="margin-top:8px; margin-bottom:0;">' +
+              '<button type="button" class="btn btn-primario" data-hist-abrir="' +
+              p.id +
+              '">Abrir detalle</button>' +
+              (p.estado === "interrumpido"
+                ? '<button type="button" class="btn btn-advertencia" data-hist-reanudar="' +
+                  p.id +
+                  '">Reanudar partido</button>'
+                : "") +
+              '<button type="button" class="btn btn-peligro" data-hist-borrar="' +
+              p.id +
+              '">Borrar</button>' +
+              "</div>" +
+              "</div>"
+            );
+          })
+          .join("");
+
+        cont.querySelectorAll("[data-hist-abrir]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            partidoActivoId = btn.getAttribute("data-hist-abrir");
+            mostrarPantalla("vivo");
+            document.getElementById("panelPuntoAPunto").style.display = "block";
+            renderizarSelectoresPuntoAPunto();
+          });
+        });
+
+        cont.querySelectorAll("[data-hist-reanudar]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const id = btn.getAttribute("data-hist-reanudar");
+            const encontrado = partidosCache.find((x) => x.id === id);
+            if (!encontrado) return;
+            const reanudado = MotorPadel.reanudarPartido(encontrado);
+            await guardarPartidoEnPersistencia(reanudado);
+            partidoActivoId = reanudado.id;
+            inicioCronometroMs = Date.now();
+            mostrarPantalla("vivo");
+          });
+        });
+
+        cont.querySelectorAll("[data-hist-cuenta-victorias]").forEach((chk) => {
+          chk.addEventListener("change", async () => {
+            const id = chk.getAttribute("data-hist-cuenta-victorias");
+            const encontrado = partidosCache.find((x) => x.id === id);
+            if (!encontrado) return;
+            const actualizado = MotorPadel.actualizarCuentaVictorias(encontrado, chk.checked);
+            await guardarPartidoEnPersistencia(actualizado);
+            renderizarHistorial();
+          });
+        });
+
+        cont.querySelectorAll("[data-hist-borrar]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const id = btn.getAttribute("data-hist-borrar");
+            const encontrado = partidosCache.find((x) => x.id === id);
+            if (!encontrado) return;
+            pedirConfirmacion(
+              "Mover partido a la papelera",
+              "¿Querés mover '" +
+                encontrado.parejas[0].nombre +
+                " vs " +
+                encontrado.parejas[1].nombre +
+                "' a la papelera? Podrás restaurarlo después.",
+              async () => {
+                encontrado.enPapelera = true;
+                encontrado.eliminadoEn = new Date().toISOString();
+                await guardarPartidoEnPersistencia(encontrado);
+                if (partidoActivoId === id) {
+                  partidoActivoId = null;
+                }
+                renderizarHistorial();
+                renderizarPapelera();
+                renderizarInicio();
+              }
+            );
+          });
+        });
+      }
+
+      function renderizarPapelera() {
+        const cont = document.getElementById("listaPapeleraPartidos");
+        if (!cont) return;
+        const enPapelera = partidosCache.filter((p) => p.enPapelera);
+        if (enPapelera.length === 0) {
+          cont.innerHTML = '<p class="muted">La papelera está vacía.</p>';
+          return;
+        }
+
+        cont.innerHTML = enPapelera
           .map(
             (p) =>
-              '<div class="banner-aviso"><strong>' +
+              '<div class="partido-item-card">' +
+              "<strong>" +
               p.parejas[0].nombre +
               " vs " +
               p.parejas[1].nombre +
               "</strong> · Estado: " +
               p.estado +
-              " · Puntos: " +
-              p.puntosCalculados.length +
-              ' <button type="button" class="btn" data-abrir-id="' +
+              '<div class="controles-secundarios" style="margin-top:8px; margin-bottom:0;">' +
+              '<button type="button" class="btn btn-primario" data-pap-restaurar="' +
               p.id +
-              '" style="margin-left:8px;">Abrir</button></div>'
+              '">Restaurar</button>' +
+              '<button type="button" class="btn btn-peligro" data-pap-eliminar="' +
+              p.id +
+              '">Eliminar para siempre</button>' +
+              "</div>" +
+              "</div>"
           )
           .join("");
 
-        cont.querySelectorAll("[data-abrir-id]").forEach((btn) => {
+        cont.querySelectorAll("[data-pap-restaurar]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const id = btn.getAttribute("data-pap-restaurar");
+            const encontrado = partidosCache.find((x) => x.id === id);
+            if (!encontrado) return;
+            encontrado.enPapelera = false;
+            encontrado.eliminadoEn = null;
+            await guardarPartidoEnPersistencia(encontrado);
+            renderizarPapelera();
+            renderizarHistorial();
+          });
+        });
+
+        cont.querySelectorAll("[data-pap-eliminar]").forEach((btn) => {
           btn.addEventListener("click", () => {
-            partidoActivoId = btn.getAttribute("data-abrir-id");
-            mostrarPantalla("vivo");
+            const id = btn.getAttribute("data-pap-eliminar");
+            const encontrado = partidosCache.find((x) => x.id === id);
+            if (!encontrado) return;
+            pedirConfirmacion(
+              "Eliminar para siempre",
+              "Esta acción borrará definitivamente '" +
+                encontrado.parejas[0].nombre +
+                " vs " +
+                encontrado.parejas[1].nombre +
+                "' y no se podrá deshacer. ¿Confirmás?",
+              async () => {
+                await borrarPartidoDefinitivoEnPersistencia(id);
+                renderizarPapelera();
+                renderizarHistorial();
+              }
+            );
+          });
+        });
+      }
+
+      function renderizarCatalogoJugadores() {
+        const cont = document.getElementById("listaJugadoresCatalogo");
+        if (!cont) return;
+        cont.innerHTML = jugadoresCatalogo
+          .map(
+            (j) =>
+              '<div class="partido-item-card">' +
+              '<div class="fila-grid" style="align-items:center;">' +
+              '<div><strong>' +
+              j.nombre +
+              '</strong><div class="muted" style="font-size:0.8rem;">ID: ' +
+              j.id +
+              "</div></div>" +
+              '<input type="text" data-edit-jug-nombre="' +
+              j.id +
+              '" value="' +
+              j.nombre.replace(/"/g, "&quot;") +
+              '" />' +
+              '<button type="button" class="btn btn-primario" data-guardar-jug-nombre="' +
+              j.id +
+              '">Guardar nombre</button>' +
+              "</div>" +
+              "</div>"
+          )
+          .join("");
+
+        cont.querySelectorAll("[data-guardar-jug-nombre]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const jid = btn.getAttribute("data-guardar-jug-nombre");
+            const inp = cont.querySelector('[data-edit-jug-nombre="' + jid + '"]');
+            const nuevoNom = inp ? inp.value.trim() : "";
+            if (!nuevoNom) return;
+
+            const catItem = jugadoresCatalogo.find((x) => x.id === jid);
+            if (catItem) catItem.nombre = nuevoNom;
+            guardarCatalogoJugadores();
+
+            for (let i = 0; i < partidosCache.length; i++) {
+              const pActualizado = MotorPadel.renombrarJugadorEnPartido(
+                partidosCache[i],
+                jid,
+                nuevoNom
+              );
+              await guardarPartidoEnPersistencia(pActualizado);
+            }
+
+            renderizarCatalogoJugadores();
+            renderizarControlesJugadoresGuardados();
+            renderizarPartidoVivo();
+            renderizarHistorial();
           });
         });
       }
@@ -1119,8 +1898,8 @@
         const cont = document.getElementById("resumenWinnersActivo");
         const p = obtenerPartidoActivo();
         if (!cont) return;
-        if (!p) {
-          cont.innerHTML = '<p class="muted">Seleccioná o empezá un partido para ver este resumen.</p>';
+        if (!p || p.enPapelera) {
+          cont.innerHTML = '<p class="muted">Seleccioná o empezá un partido activo para ver este resumen.</p>';
           return;
         }
         const resumen = MotorPadel.calcularResumenWinnersPorJugador(p);
@@ -1145,7 +1924,7 @@
       }
 
       function verificarPartidoSinTerminarAlAbrir() {
-        const pendiente = partidosCache.find((p) => p.estado === "en_curso");
+        const pendiente = partidosCache.find((p) => p.estado === "en_curso" && !p.enPapelera);
         if (!pendiente) return;
         partidoActivoId = pendiente.id;
         document.getElementById("detallePartidoPendiente").textContent =
@@ -1216,16 +1995,29 @@
 
         document.getElementById("formNuevoPartido").addEventListener("submit", async (e) => {
           e.preventDefault();
-          const j1 = { id: "jug_1", nombre: document.getElementById("jug1").value.trim() || "Jugador 1" };
-          const j2 = { id: "jug_2", nombre: document.getElementById("jug2").value.trim() || "Jugador 2" };
-          const j3 = { id: "jug3", nombre: document.getElementById("jug3").value.trim() || "Jugador 3" };
-          const j4 = { id: "jug4", nombre: document.getElementById("jug4").value.trim() || "Jugador 4" };
+          const j1 = asegurarJugadorEnCatalogo(
+            document.getElementById("jug1Id").value,
+            document.getElementById("jug1").value
+          );
+          const j2 = asegurarJugadorEnCatalogo(
+            document.getElementById("jug2Id").value,
+            document.getElementById("jug2").value
+          );
+          const j3 = asegurarJugadorEnCatalogo(
+            document.getElementById("jug3Id").value,
+            document.getElementById("jug3").value
+          );
+          const j4 = asegurarJugadorEnCatalogo(
+            document.getElementById("jug4Id").value,
+            document.getElementById("jug4").value
+          );
 
           const colorA = document.getElementById("colorParejaA").value || "#1d4ed8";
           const colorB = document.getElementById("colorParejaB").value || "#dc2626";
 
           const sacIdxMap = { idx_0: j1.id, idx_1: j2.id, idx_2: j3.id, idx_3: j4.id };
-          const primerSacadorId = sacIdxMap[document.getElementById("primerSacadorSelect").value] || j1.id;
+          const primerSacadorId =
+            sacIdxMap[document.getElementById("primerSacadorSelect").value] || j1.id;
 
           const fechaRaw = document.getElementById("fechaHoraInput").value;
           const fechaHora = fechaRaw ? new Date(fechaRaw).toISOString() : new Date().toISOString();
@@ -1253,7 +2045,6 @@
         document.getElementById("btnPuntoParejaA").addEventListener("click", () => manejarToquePareja("pareja_A"));
         document.getElementById("btnPuntoParejaB").addEventListener("click", () => manejarToquePareja("pareja_B"));
 
-        // Asistente modo detallado
         document.querySelectorAll("[data-det-tipo]").forEach((btn) => {
           btn.addEventListener("click", async () => {
             const p = obtenerPartidoActivo();
@@ -1268,8 +2059,6 @@
               return;
             }
 
-            // Si es winner / x3 / x4 -> jugadores de la pareja ganadora
-            // Si es error no forzado / error forzado -> jugadores de la pareja perdedora
             const parejaObjetivoId =
               tipo === "winner"
                 ? puntoPendienteDetallado.parejaId
@@ -1340,6 +2129,62 @@
           renderizarPartidoVivo();
         });
 
+        // Punto a punto
+        document.getElementById("btnVerPuntoAPuntoVivo").addEventListener("click", () => {
+          const panel = document.getElementById("panelPuntoAPunto");
+          const visible = panel.style.display !== "none";
+          panel.style.display = visible ? "none" : "block";
+          if (!visible) renderizarSelectoresPuntoAPunto();
+        });
+
+        document.getElementById("btnCerrarPanelPuntoAPunto").addEventListener("click", () => {
+          document.getElementById("panelPuntoAPunto").style.display = "none";
+        });
+
+        document.getElementById("selectorSetPuntoAPunto").addEventListener("change", () => {
+          renderizarSelectorGamesYListaPuntos();
+        });
+
+        document.getElementById("selectorGamePuntoAPunto").addEventListener("change", () => {
+          renderizarSelectorGamesYListaPuntos();
+        });
+
+        // Modal corregir punto
+        ["corrParejaSelect", "corrTipoSelect", "corrVarianteSelect", "corrJugadorSelect"].forEach(
+          (id) => {
+            document.getElementById(id).addEventListener("change", () => {
+              if (document.getElementById("corrTipoSelect").value !== "winner") {
+                document.getElementById("corrVarianteSelect").value = "";
+              }
+              actualizarVistaPreviaCorreccion();
+            });
+          }
+        );
+
+        document.getElementById("btnCancelarCorreccionPunto").addEventListener("click", () => {
+          eventoPuntoEditandoId = null;
+          document.getElementById("modalCorregirPunto").classList.remove("abierto");
+        });
+
+        document.getElementById("btnConfirmarCorreccionPunto").addEventListener("click", async () => {
+          const p = obtenerPartidoActivo();
+          if (!p || !eventoPuntoEditandoId) return;
+          const tipo = document.getElementById("corrTipoSelect").value || null;
+          const variante =
+            tipo === "winner" ? document.getElementById("corrVarianteSelect").value || null : null;
+          const corregido = MotorPadel.corregirPunto(p, eventoPuntoEditandoId, {
+            ganadorPareja: document.getElementById("corrParejaSelect").value,
+            tipoJugada: tipo,
+            variante,
+            jugadorId: document.getElementById("corrJugadorSelect").value || null
+          });
+          eventoPuntoEditandoId = null;
+          document.getElementById("modalCorregirPunto").classList.remove("abierto");
+          await guardarPartidoEnPersistencia(corregido);
+          renderizarPartidoVivo();
+          renderizarSelectoresPuntoAPunto();
+        });
+
         // Decisión mayoría de sets
         document.getElementById("btnMayoriaTerminar").addEventListener("click", async () => {
           const p = obtenerPartidoActivo();
@@ -1357,7 +2202,6 @@
           renderizarPartidoVivo();
         });
 
-        // Inicio de set nuevo: cambiar o mantener saque
         document.getElementById("btnCambiarSaqueSetNuevo").addEventListener("click", () => {
           abrirModalEditarSacador();
         });
@@ -1374,7 +2218,6 @@
           renderizarPartidoVivo();
         });
 
-        // Modal Editar sacador
         document.getElementById("btnEditarSacadorModal").addEventListener("click", abrirModalEditarSacador);
         document.getElementById("btnCancelarEditarSacador").addEventListener("click", () => {
           document.getElementById("modalEditarSacador").classList.remove("abierto");
@@ -1395,7 +2238,6 @@
           renderizarPartidoVivo();
         });
 
-        // Modal Ajustes en vivo
         document.getElementById("btnAjustesVivoModal").addEventListener("click", () => {
           const p = obtenerPartidoActivo();
           if (!p) return;
@@ -1436,7 +2278,6 @@
           renderizarPartidoVivo();
         });
 
-        // Cerrar set manual
         document.getElementById("btnCerrarSetModal").addEventListener("click", () => {
           const p = obtenerPartidoActivo();
           if (!p) return;
@@ -1464,7 +2305,6 @@
           renderizarPartidoVivo();
         });
 
-        // Finalizar partido (ganador sugerido por sets, y si hay empate, por games)
         document.getElementById("btnFinalizarPartidoModal").addEventListener("click", () => {
           const p = obtenerPartidoActivo();
           if (!p) return;
@@ -1520,13 +2360,36 @@
         document.getElementById("btnConfirmarDescartarDefinitivo").addEventListener("click", async () => {
           const p = obtenerPartidoActivo();
           if (p) {
-            await borrarPartidoDePersistencia(p.id);
+            p.enPapelera = true;
+            p.eliminadoEn = new Date().toISOString();
+            await guardarPartidoEnPersistencia(p);
             partidoActivoId = null;
           }
           document.getElementById("modalRecuperar").classList.remove("abierto");
           renderizarPartidoVivo();
-          mostrarPantalla("inicio");
+          renderizarInicio();
         });
+
+        // Modal confirmación genérico
+        document.getElementById("btnCancelarConfirmarAccion").addEventListener("click", () => {
+          accionConfirmarCallback = null;
+          document.getElementById("modalConfirmarAccion").classList.remove("abierto");
+        });
+
+        document.getElementById("btnAceptarConfirmarAccion").addEventListener("click", async () => {
+          const cb = accionConfirmarCallback;
+          accionConfirmarCallback = null;
+          document.getElementById("modalConfirmarAccion").classList.remove("abierto");
+          if (cb) await cb();
+        });
+
+        // Filtros historial
+        ["filtroJugadorInput", "filtroEstadoSelect", "filtroFechaDesde", "filtroFechaHasta"].forEach(
+          (id) => {
+            document.getElementById(id).addEventListener("input", renderizarHistorial);
+            document.getElementById(id).addEventListener("change", renderizarHistorial);
+          }
+        );
 
         // Navegación
         document.querySelectorAll(".nav-btn[data-pantalla]").forEach((btn) => {
@@ -1583,6 +2446,8 @@
         vincularEventos();
 
         await cargarPartidosIniciales();
+        cargarCatalogoJugadores();
+        renderizarControlesJugadoresGuardados();
         await solicitarAlmacenamientoPersistente();
 
         renderizarInicio();
