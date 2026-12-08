@@ -36,6 +36,58 @@
     );
   }
 
+  function normalizarClaveJugador(nombre) {
+    return String(nombre || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, " ");
+  }
+
+  function idPermanenteParaNombre(nombre, idPreferido) {
+    const clave = normalizarClaveJugador(nombre);
+    if (idPreferido && String(idPreferido).trim()) {
+      return String(idPreferido).trim();
+    }
+    if (!clave) {
+      return crearId("jug");
+    }
+    return "jug_" + clave.replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+  }
+
+  function resolverJugadorUnico(catalogo, entrada) {
+    const lista = Array.isArray(catalogo) ? catalogo : [];
+    const info = typeof entrada === "string" ? { nombre: entrada } : entrada || {};
+    const nombreLimpio = String(info.nombre || "").trim();
+    const clave = normalizarClaveJugador(nombreLimpio);
+
+    if (info.id) {
+      const porId = lista.find((j) => j && j.id === info.id);
+      if (porId) {
+        return {
+          id: porId.id,
+          nombre: nombreLimpio || porId.nombre
+        };
+      }
+    }
+
+    if (clave) {
+      const porNombre = lista.find((j) => j && normalizarClaveJugador(j.nombre) === clave);
+      if (porNombre) {
+        return {
+          id: porNombre.id,
+          nombre: nombreLimpio || porNombre.nombre
+        };
+      }
+    }
+
+    return {
+      id: idPermanenteParaNombre(nombreLimpio, info.id),
+      nombre: nombreLimpio || "Jugador"
+    };
+  }
+
   function cuentaPorDefectoParaEstado(estado) {
     return estado === "completado";
   }
@@ -156,13 +208,14 @@
   function crearPartido(config) {
     const cfg = config || {};
     const jugadores = (cfg.jugadores || []).map((j, idx) => ({
-      id: j.id || "jug_" + (idx + 1) + "_" + crearId("p"),
+      id: j.id || idPermanenteParaNombre(j.nombre || "Jugador " + (idx + 1)),
       nombre: j.nombre || "Jugador " + (idx + 1)
     }));
 
     while (jugadores.length < 4) {
       const n = jugadores.length + 1;
-      jugadores.push({ id: "jug_" + n + "_" + crearId("p"), nombre: "Jugador " + n });
+      const nom = "Jugador " + n;
+      jugadores.push({ id: idPermanenteParaNombre(nom), nombre: nom });
     }
 
     const parejas = [
@@ -1692,6 +1745,9 @@
     VARIANTES_WINNER,
     ESTADOS_PARTIDO,
     MOTIVOS_CIERRE_PARTIDO,
+    normalizarClaveJugador,
+    idPermanenteParaNombre,
+    resolverJugadorUnico,
     cuentaPorDefectoParaEstado,
     reglasPorDefectoSet,
     reglasOficiales,

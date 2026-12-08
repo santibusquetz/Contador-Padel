@@ -130,7 +130,7 @@
       }
 
       try {
-        // 1-19 (base Fase 1, 2 y 2.1)
+        // 1-28 previas
         (() => {
           let p = llevarA6a6(partidoBase());
           assert(p.gameEnCurso && p.gameEnCurso.esTieBreak === true, "1a. Tie-break a 7: arranca al 6-6", "esTieBreak=" + (p.gameEnCurso && p.gameEnCurso.esTieBreak));
@@ -373,7 +373,7 @@
           assert(pUndoSaq.marcador.sacadorId === "tomas", "19b. Deshacer cambiar_sacador restaura sacador", "sacador=" + pUndoSaq.marcador.sacadorId);
         })();
 
-        // 20. FASE 3 — Corrección de un punto que cambia cierre de un game con puntos posteriores
+        // 20-28 previas
         (() => {
           let p = partidoBase({ cantidadSets: 1 });
           p = MotorPadel.registrarPunto(p, { ganadorPareja: "pareja_A" });
@@ -382,13 +382,10 @@
           p = MotorPadel.registrarPunto(p, { ganadorPareja: "pareja_B" });
           p = MotorPadel.registrarPunto(p, { ganadorPareja: "pareja_A" });
           p = MotorPadel.registrarPunto(p, { ganadorPareja: "pareja_B" });
-
           assert(p.puntosCalculados[4].game === 1 && p.puntosCalculados[5].game === 2, "20a. Antes de corregir, punto 5 es game 1 y punto 6 es game 2", "p5.game=" + p.puntosCalculados[4].game + ", p6.game=" + p.puntosCalculados[5].game);
-
           const evPt4Id = p.puntosCalculados[3].eventoId;
           const sim = MotorPadel.simularCorreccionPunto(p, evPt4Id, { ganadorPareja: "pareja_A" });
           const pCorr = MotorPadel.corregirPunto(p, evPt4Id, { ganadorPareja: "pareja_A" });
-
           assert(
             sim.hayImpactoPosterior === true &&
             sim.cambiosMarcador.length > 0 &&
@@ -400,8 +397,6 @@
           );
         })();
 
-        // 21. Corrección de un punto que cambia quién gana el set y el partido.
-        // Tie-break sin diferencia de 2: en 6-6, un solo punto decide el set.
         (() => {
           let p = llevarA6a6(partidoBase({
             cantidadSets: 1,
@@ -412,14 +407,11 @@
             p = MotorPadel.registrarPunto(p, { ganadorPareja: "pareja_B" });
           }
           p = MotorPadel.registrarPunto(p, { ganadorPareja: "pareja_B" });
-
           assert(p.estado === "completado" && p.ganador === "pareja_B" && p.sets[0] && p.sets[0].ganador === "pareja_B", "21a. Antes de corregir, gana el set y partido Pareja B", "ganador=" + p.ganador);
-
           const ultimo = p.puntosCalculados[p.puntosCalculados.length - 1];
           const simSet = MotorPadel.simularCorreccionPunto(p, ultimo.eventoId, { ganadorPareja: "pareja_A" });
           const pCorrSet = MotorPadel.corregirPunto(p, ultimo.eventoId, { ganadorPareja: "pareja_A" });
           const set1 = pCorrSet.sets[0];
-
           assert(
             simSet.cambiosMarcador.length > 0 &&
             Boolean(set1) && set1.ganador === "pareja_A" &&
@@ -430,43 +422,34 @@
           );
         })();
 
-        // 22. FASE 3 — Papelera y filtro por estado
         (() => {
           const p1 = MotorPadel.finalizarPartido(ganarGame(partidoBase(), "pareja_A"), { estadoPartido: "completado", motivo: "normal", ganadorPartido: "pareja_A" });
           const p2 = MotorPadel.finalizarPartido(ganarGame(partidoBase(), "pareja_B"), { estadoPartido: "interrumpido", motivo: "falta_de_tiempo", ganadorPartido: null });
-
           let lista = [p1, p2];
           lista = lista.map((item) => item.id === p1.id ? Object.assign({}, item, { enPapelera: true }) : item);
           assert(MotorPadel.filtrarPartidosHistorial(lista, { estado: "todos" }).length === 1, "22a. Partido en papelera no aparece en el historial", "Visibles=" + MotorPadel.filtrarPartidosHistorial(lista, { estado: "todos" }).length);
-
           lista = lista.map((item) => item.id === p1.id ? Object.assign({}, item, { enPapelera: false }) : item);
           assert(MotorPadel.filtrarPartidosHistorial(lista, { estado: "todos" }).length === 2, "22b. Restaurar partido de papelera lo devuelve al historial", "Visibles=" + MotorPadel.filtrarPartidosHistorial(lista, { estado: "todos" }).length);
-
           lista = lista.filter((item) => item.id !== p1.id);
           assert(lista.length === 1 && lista[0].id === p2.id, "22c. Eliminar definitivamente quita el partido de la colección", "Quedan=" + lista.length);
-
           const soloInterrumpidos = MotorPadel.filtrarPartidosHistorial(lista, { estado: "interrumpido" });
           const soloCompletados = MotorPadel.filtrarPartidosHistorial(lista, { estado: "completado" });
           assert(soloInterrumpidos.length === 1 && soloCompletados.length === 0, "22d. Filtro por estado filtra correctamente", "interrumpidos=" + soloInterrumpidos.length + ", completados=" + soloCompletados.length);
         })();
 
-        // 23. FASE 3 — Casilla "cuenta para victorias y derrotas"
         (() => {
           const pInterrumpido = MotorPadel.finalizarPartido(ganarGame(partidoBase(), "pareja_A"), { estadoPartido: "interrumpido", motivo: "falta_de_tiempo", ganadorPartido: null });
           const pCompletado = MotorPadel.finalizarPartido(ganarGame(partidoBase(), "pareja_A"), { estadoPartido: "completado", motivo: "normal", ganadorPartido: "pareja_A" });
-
           assert(
             pInterrumpido.cuentaParaVictoriasEfectiva === false &&
             pCompletado.cuentaParaVictoriasEfectiva === true,
             "23a. Por defecto cuentaParaVictorias es false en incompletos/interrumpidos y true en completados",
             "interrumpido=" + pInterrumpido.cuentaParaVictoriasEfectiva + ", completado=" + pCompletado.cuentaParaVictoriasEfectiva
           );
-
           const pEditado = MotorPadel.actualizarCuentaVictorias(pInterrumpido, true);
           assert(pEditado.cuentaParaVictoriasEfectiva === true, "23b. Casilla cuenta para victorias/derrotas es editable", "efectiva=" + pEditado.cuentaParaVictoriasEfectiva);
         })();
 
-        // 24. FASE 3 — Renombrar jugador actualiza el partido
         (() => {
           let p = partidoBase();
           p = MotorPadel.renombrarJugadorEnPartido(p, "santi", "Santiago Busquetz");
@@ -478,10 +461,8 @@
           );
         })();
 
-        // 25. FASE 3 — Hito al cerrar game, set o partido
         (() => {
           let p = partidoBase({ cantidadSets: 1 });
-          // 3 puntos de Pareja A (15-0, 30-0, 40-0) y el 4to cierra el game -> "Game"
           p = MotorPadel.registrarPunto(p, { ganadorPareja: "pareja_A" });
           p = MotorPadel.registrarPunto(p, { ganadorPareja: "pareja_A" });
           p = MotorPadel.registrarPunto(p, { ganadorPareja: "pareja_A" });
@@ -492,8 +473,6 @@
             "25a. Punto que cierra game muestra 'Game' después de la flecha",
             p.puntosCalculados[3].marcadorAntes + " -> " + p.puntosCalculados[3].marcadorDespues
           );
-
-          // Llevamos a 5-0 y en el 6to game cierra el set y partido -> "Partido"
           for (let g = 1; g < 5; g++) p = ganarGame(p, "pareja_A");
           for (let i = 0; i < 3; i++) p = MotorPadel.registrarPunto(p, { ganadorPareja: "pareja_A" });
           p = MotorPadel.registrarPunto(p, { ganadorPareja: "pareja_A" });
@@ -502,6 +481,68 @@
             ultPt.marcadorDespues === "Partido",
             "25b. Punto que cierra set y partido muestra 'Partido' después de la flecha",
             ultPt.marcadorAntes + " -> " + ultPt.marcadorDespues
+          );
+        })();
+
+        (() => {
+          let p = llevarA6a6(partidoBase());
+          assert(p.marcador.sacadorId === "santi", "26a. Punto 1 del TB saca el 1° de la rotación", "sacador=" + p.marcador.sacadorId);
+          p = MotorPadel.registrarPunto(p, { ganadorPareja: "pareja_A" });
+          assert(p.marcador.sacadorId === "tomas", "26b. Puntos 2 y 3 del TB sacan el 2° de la rotación", "sacador=" + p.marcador.sacadorId);
+          p = MotorPadel.registrarPunto(p, { ganadorPareja: "pareja_B" });
+          assert(p.marcador.sacadorId === "tomas", "26c. Punto 3 del TB mantiene al 2° sacador", "sacador=" + p.marcador.sacadorId);
+        })();
+
+        (() => {
+          let p = partidoBase({ cantidadSets: 1 });
+          p = MotorPadel.registrarPunto(p, { ganadorPareja: "pareja_A" });
+          const evId = p.puntosCalculados[0].eventoId;
+          const corregido = MotorPadel.corregirPunto(p, evId, { ganadorPareja: "pareja_B" });
+          assert(corregido.puntosCalculados[0].ganadorPareja === "pareja_B", "27a. Corrección aplicada", "ganador=" + corregido.puntosCalculados[0].ganadorPareja);
+          const deshecho = MotorPadel.deshacerUltimoEvento(corregido);
+          assert(
+            deshecho.puntosCalculados[0].ganadorPareja === "pareja_A" &&
+            deshecho.puntosCalculados[0].marcas.corregido === false,
+            "27b. Deshacer corrección restaura ganador y marca corregido=false",
+            "ganador=" + deshecho.puntosCalculados[0].ganadorPareja + ", corregido=" + deshecho.puntosCalculados[0].marcas.corregido
+          );
+        })();
+
+        (() => {
+          let p = partidoBase({ cantidadSets: 1 });
+          p = MotorPadel.registrarPunto(p, { ganadorPareja: "pareja_A" });
+          p = MotorPadel.registrarPunto(p, { ganadorPareja: "pareja_A" });
+          p = MotorPadel.registrarPunto(p, { ganadorPareja: "pareja_A" });
+          p = MotorPadel.registrarPunto(p, { ganadorPareja: "pareja_A" });
+          const evCierreGameId = p.puntosCalculados[3].eventoId;
+          const sim = MotorPadel.simularCorreccionPunto(p, evCierreGameId, { tipoJugada: "winner", jugadorId: "santi" });
+          assert(
+            !sim.cambiosMarcador.some((m) => m.includes("Cambia en qué punto se cierra el game/set.")),
+            "28. No emite aviso falso de cambio de cierre cuando solo se clasifica el punto que cierra el game",
+            JSON.stringify(sim.cambiosMarcador)
+          );
+        })();
+
+        // 29. ID permanente único al seleccionar, escribir o guardar jugador existente
+        (() => {
+          const catalogo = [
+            { id: "jug_tomas", nombre: "Tomás" },
+            { id: "jug_jero", nombre: "Jero" }
+          ];
+          const resManual = MotorPadel.resolverJugadorUnico(catalogo, { nombre: "tomas" });
+          const resGuardado = MotorPadel.resolverJugadorUnico(catalogo, { id: "jug_jero", nombre: "Jero" });
+          const resNuevo = MotorPadel.resolverJugadorUnico(catalogo, { nombre: "Ale" });
+          const resNuevoRepetido = MotorPadel.resolverJugadorUnico(
+            catalogo.concat([{ id: resNuevo.id, nombre: resNuevo.nombre }]),
+            { nombre: "ale" }
+          );
+
+          assert(
+            resManual.id === "jug_tomas" &&
+            resGuardado.id === "jug_jero" &&
+            resNuevo.id === resNuevoRepetido.id,
+            "29. Seleccionar, escribir o guardar jugador existente siempre devuelve el mismo ID permanente único",
+            JSON.stringify({ resManual, resGuardado, aleId: resNuevo.id })
           );
         })();
       } catch (err) {

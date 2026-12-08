@@ -71,12 +71,12 @@
           <div class="campo">
             <label for="jug1">Pareja A (●) — Jugador 1</label>
             <input type="text" id="jug1" value="Santi" list="listaJugadoresGuardados" required />
-            <input type="hidden" id="jug1Id" value="" />
+            <input type="hidden" id="jug1Id" value="jug_santi" />
           </div>
           <div class="campo">
             <label for="jug2">Pareja A (●) — Jugador 2</label>
             <input type="text" id="jug2" value="Bruno" list="listaJugadoresGuardados" required />
-            <input type="hidden" id="jug2Id" value="" />
+            <input type="hidden" id="jug2Id" value="jug_bruno" />
           </div>
           <div class="campo">
             <label for="colorParejaA">Color Pareja A</label>
@@ -88,12 +88,12 @@
           <div class="campo">
             <label for="jug3">Pareja B (▲) — Jugador 3</label>
             <input type="text" id="jug3" value="Tomás" list="listaJugadoresGuardados" required />
-            <input type="hidden" id="jug3Id" value="" />
+            <input type="hidden" id="jug3Id" value="jug_tomas" />
           </div>
           <div class="campo">
             <label for="jug4">Pareja B (▲) — Jugador 4</label>
             <input type="text" id="jug4" value="Jero" list="listaJugadoresGuardados" required />
-            <input type="hidden" id="jug4Id" value="" />
+            <input type="hidden" id="jug4Id" value="jug_jero" />
           </div>
           <div class="campo">
             <label for="colorParejaB">Color Pareja B</label>
@@ -417,7 +417,7 @@
       <div class="tarjeta">
         <h2>Jugadores guardados</h2>
         <p class="muted">
-          Cada jugador tiene su ID interno. Si cambiás su nombre acá, se actualiza en todos sus partidos.
+          Cada jugador tiene su ID permanente único. Si cambiás su nombre acá, conserva su ID en todos sus partidos.
         </p>
         <div id="listaJugadoresCatalogo"></div>
       </div>
@@ -446,6 +446,9 @@
             <option value="rapido">Rápido (un toque = un punto)</option>
             <option value="detallado">Detallado (elegir cómo y quién antes de contar)</option>
           </select>
+        </div>
+        <div class="controles-secundarios">
+          <button type="button" id="btnReiniciarDatosPrueba" class="btn btn-peligro">Reiniciar datos de prueba</button>
         </div>
         <div id="infoAlmacenamientoConfig" class="banner-aviso"></div>
       </div>
@@ -659,6 +662,14 @@
       const LS_RESPALDO_PARTIDOS = "contador_padel_respaldo_partidos_v1";
       const LS_JUGADORES = "contador_padel_jugadores_v1";
       const LS_PREFS = "contador_padel_prefs_v1";
+      const DEV_RESET_TAG = "contador_padel_dev_clean_v2";
+
+      const JUGADORES_BASE_INICIALES = [
+        { id: "jug_santi", nombre: "Santi" },
+        { id: "jug_bruno", nombre: "Bruno" },
+        { id: "jug_tomas", nombre: "Tomás" },
+        { id: "jug_jero", nombre: "Jero" }
+      ];
 
       let dbInstance = null;
       let partidosCache = [];
@@ -675,15 +686,6 @@
         tema: "sistema",
         modoPorDefecto: "rapido"
       };
-
-      function normalizarClaveNombre(nombre) {
-        return String(nombre || "")
-          .normalize("NFD")
-          .replace(/[\u0300-\u036f]/g, "")
-          .trim()
-          .toLowerCase()
-          .replace(/\s+/g, " ");
-      }
 
       function cargarPrefs() {
         try {
@@ -715,135 +717,72 @@
         } catch (_) {}
       }
 
-      function reemplazarIdJugadorEnPartido(partido, idViejo, idNuevo) {
-        if (!idViejo || !idNuevo || idViejo === idNuevo) return partido;
-        const copia = JSON.parse(JSON.stringify(partido));
-        let tocado = false;
-
-        copia.jugadores = (copia.jugadores || []).filter((j) => {
-          if (j.id === idViejo) {
-            tocado = true;
-            return false;
-          }
-          return true;
-        });
-
-        for (const par of copia.parejas || []) {
-          if (Array.isArray(par.jugadoresIds)) {
-            par.jugadoresIds = par.jugadoresIds.map((id) => {
-              if (id === idViejo) {
-                tocado = true;
-                return idNuevo;
-              }
-              return id;
-            });
-          }
-        }
-
-        if (Array.isArray(copia.rotacionSaque)) {
-          copia.rotacionSaque = copia.rotacionSaque.map((id) => (id === idViejo ? idNuevo : id));
-        }
-
-        for (const ev of copia.eventos || []) {
-          if (ev.jugadorId === idViejo) ev.jugadorId = idNuevo;
-          if (Array.isArray(ev.ordenSaque)) {
-            ev.ordenSaque = ev.ordenSaque.map((id) => (id === idViejo ? idNuevo : id));
-          }
-        }
-
-        return tocado ? MotorPadel.reproducirPartido(copia) : partido;
-      }
-
-      function deduplicarCatalogoJugadores() {
-        const mapaPorClave = new Map();
-        const limpia = [];
-
-        for (const j of jugadoresCatalogo) {
-          if (!j || !String(j.nombre || "").trim()) continue;
-          const clave = normalizarClaveNombre(j.nombre);
-          if (!mapaPorClave.has(clave)) {
-            const item = { id: j.id, nombre: String(j.nombre).trim() };
-            mapaPorClave.set(clave, item);
-            limpia.push(item);
-          } else {
-            const canonico = mapaPorClave.get(clave);
-            for (let i = 0; i < partidosCache.length; i++) {
-              partidosCache[i] = reemplazarIdJugadorEnPartido(
-                partidosCache[i],
-                j.id,
-                canonico.id
-              );
-            }
-          }
-        }
-
-        jugadoresCatalogo = limpia;
-        guardarCatalogoJugadores();
-      }
-
       function cargarCatalogoJugadores() {
+        jugadoresCatalogo = JSON.parse(JSON.stringify(JUGADORES_BASE_INICIALES));
         try {
           const raw = localStorage.getItem(LS_JUGADORES);
           if (raw) {
             const arr = JSON.parse(raw);
-            if (Array.isArray(arr)) jugadoresCatalogo = arr;
+            if (Array.isArray(arr)) {
+              for (const item of arr) {
+                if (!item || !String(item.nombre || "").trim()) continue;
+                const resuelto = MotorPadel.resolverJugadorUnico(jugadoresCatalogo, {
+                  id: item.id,
+                  nombre: String(item.nombre).trim()
+                });
+                if (!jugadoresCatalogo.some((x) => x.id === resuelto.id)) {
+                  jugadoresCatalogo.push({ id: resuelto.id, nombre: resuelto.nombre });
+                } else {
+                  const existente = jugadoresCatalogo.find((x) => x.id === resuelto.id);
+                  if (existente && String(item.nombre).trim()) {
+                    existente.nombre = String(item.nombre).trim();
+                  }
+                }
+              }
+            }
           }
         } catch (_) {}
+        guardarCatalogoJugadores();
+      }
 
-        if (jugadoresCatalogo.length === 0) {
-          jugadoresCatalogo = [
-            { id: "jug_santi", nombre: "Santi" },
-            { id: "jug_bruno", nombre: "Bruno" },
-            { id: "jug_tomas", nombre: "Tomás" },
-            { id: "jug_jero", nombre: "Jero" }
-          ];
-        }
+      function obtenerIdJugadorDesdeEntrada(campoInputId, campoHiddenId) {
+        const inp = document.getElementById(campoInputId);
+        const hid = document.getElementById(campoHiddenId);
+        const texto = inp ? inp.value.trim() : "";
+        const idActual = hid ? hid.value.trim() : "";
 
-        for (const p of partidosCache) {
-          for (const j of p.jugadores || []) {
-            const clave = normalizarClaveNombre(j.nombre);
-            const existe = jugadoresCatalogo.some(
-              (x) => x.id === j.id || normalizarClaveNombre(x.nombre) === clave
-            );
-            if (!existe) {
-              jugadoresCatalogo.push({ id: j.id, nombre: String(j.nombre || "").trim() });
+        if (idActual) {
+          const porId = jugadoresCatalogo.find((j) => j.id === idActual);
+          if (porId) {
+            if (!texto || MotorPadel.normalizarClaveJugador(texto) === MotorPadel.normalizarClaveJugador(porId.nombre)) {
+              return { id: porId.id, nombre: porId.nombre };
             }
           }
         }
 
-        deduplicarCatalogoJugadores();
-      }
-
-      function asegurarJugadorEnCatalogo(idSugerido, nombre) {
-        const nom = String(nombre || "").trim();
-        if (!nom) return { id: idSugerido || "jug_" + Date.now().toString(36), nombre: "Jugador" };
-        const clave = normalizarClaveNombre(nom);
-
-        if (idSugerido) {
-          const porId = jugadoresCatalogo.find((j) => j.id === idSugerido);
-          if (porId) {
-            porId.nombre = nom;
-            deduplicarCatalogoJugadores();
-            return { id: porId.id, nombre: porId.nombre };
+        if (texto) {
+          const porNombre = jugadoresCatalogo.find(
+            (j) => MotorPadel.normalizarClaveJugador(j.nombre) === MotorPadel.normalizarClaveJugador(texto)
+          );
+          if (porNombre) {
+            if (hid) hid.value = porNombre.id;
+            return { id: porNombre.id, nombre: porNombre.nombre };
           }
+          const creado = {
+            id: MotorPadel.idPermanenteParaNombre(texto),
+            nombre: texto
+          };
+          if (!jugadoresCatalogo.some((j) => j.id === creado.id)) {
+            jugadoresCatalogo.push(creado);
+            guardarCatalogoJugadores();
+          }
+          if (hid) hid.value = creado.id;
+          return creado;
         }
 
-        const porNombre = jugadoresCatalogo.find(
-          (j) => normalizarClaveNombre(j.nombre) === clave
-        );
-        if (porNombre) {
-          return { id: porNombre.id, nombre: porNombre.nombre };
-        }
-
-        const nuevo = {
-          id:
-            idSugerido ||
-            "jug_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6),
-          nombre: nom
-        };
-        jugadoresCatalogo.push(nuevo);
-        deduplicarCatalogoJugadores();
-        return nuevo;
+        const fallback = jugadoresCatalogo[0] || { id: "jug_santi", nombre: "Santi" };
+        if (hid) hid.value = fallback.id;
+        return fallback;
       }
 
       function abrirIndexedDB() {
@@ -869,6 +808,35 @@
             resolve(null);
           }
         });
+      }
+
+      function limpiarIndexedDBPartidos() {
+        return new Promise((resolve) => {
+          if (!dbInstance) {
+            resolve(false);
+            return;
+          }
+          try {
+            const tx = dbInstance.transaction(STORE_PARTIDOS, "readwrite");
+            tx.objectStore(STORE_PARTIDOS).clear();
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => resolve(false);
+          } catch (_) {
+            resolve(false);
+          }
+        });
+      }
+
+      async limpiarDatosDePruebaCompletos() {
+        partidosCache = [];
+        partidoActivoId = null;
+        jugadoresCatalogo = JSON.parse(JSON.stringify(JUGADORES_BASE_INICIALES));
+        try {
+          localStorage.removeItem(LS_RESPALDO_PARTIDOS);
+          localStorage.setItem(LS_JUGADORES, JSON.stringify(jugadoresCatalogo));
+          localStorage.setItem(DEV_RESET_TAG, "1");
+        } catch (_) {}
+        await limpiarIndexedDBPartidos();
       }
 
       function guardarRespaldoLocalStorage(lista) {
@@ -942,6 +910,16 @@
 
       async function cargarPartidosIniciales() {
         await abrirIndexedDB();
+        let yaLimpio = false;
+        try {
+          yaLimpio = localStorage.getItem(DEV_RESET_TAG) === "1";
+        } catch (_) {}
+
+        if (!yaLimpio) {
+          await limpiarDatosDePruebaCompletos();
+          return;
+        }
+
         let desdeIDB = [];
         if (dbInstance) {
           desdeIDB = await new Promise((resolve) => {
@@ -1190,6 +1168,8 @@
       }
 
       function nombreJugadorPorId(partido, jugId) {
+        const cat = jugadoresCatalogo.find((x) => x.id === jugId);
+        if (cat && cat.nombre) return cat.nombre;
         const j = (partido.jugadores || []).find((x) => x.id === jugId);
         return j ? j.nombre : jugId ? "Jugador" : "Sin asignar";
       }
@@ -1933,7 +1913,7 @@
               '<div class="fila-grid" style="align-items:center;">' +
               '<div><strong>' +
               j.nombre +
-              '</strong><div class="muted" style="font-size:0.8rem;">ID: ' +
+              '</strong><div class="muted" style="font-size:0.8rem;">ID permanente: ' +
               j.id +
               "</div></div>" +
               '<input type="text" data-edit-jug-nombre="' +
@@ -1957,12 +1937,10 @@
             if (!nuevoNom) return;
 
             const catItem = jugadoresCatalogo.find((x) => x.id === jid);
-            if (catItem) catItem.nombre = nuevoNom;
-
-            const claveNueva = normalizarClaveNombre(nuevoNom);
-            const otroConMismoNombre = jugadoresCatalogo.find(
-              (x) => x.id !== jid && normalizarClaveNombre(x.nombre) === claveNueva
-            );
+            if (catItem) {
+              catItem.nombre = nuevoNom;
+            }
+            guardarCatalogoJugadores();
 
             for (let i = 0; i < partidosCache.length; i++) {
               partidosCache[i] = MotorPadel.renombrarJugadorEnPartido(
@@ -1970,21 +1948,6 @@
                 jid,
                 nuevoNom
               );
-              if (otroConMismoNombre) {
-                partidosCache[i] = reemplazarIdJugadorEnPartido(
-                  partidosCache[i],
-                  jid,
-                  otroConMismoNombre.id
-                );
-              }
-            }
-
-            if (otroConMismoNombre) {
-              jugadoresCatalogo = jugadoresCatalogo.filter((x) => x.id !== jid);
-            }
-            deduplicarCatalogoJugadores();
-
-            for (let i = 0; i < partidosCache.length; i++) {
               await guardarPartidoEnPersistencia(partidosCache[i]);
             }
 
@@ -2087,8 +2050,32 @@
       }
 
       function vincularEventos() {
-        ["jug1", "jug2", "jug3", "jug4"].forEach((id) => {
-          document.getElementById(id).addEventListener("input", sincronizarSelectorSacador);
+        [
+          { inp: "jug1", hid: "jug1Id" },
+          { inp: "jug2", hid: "jug2Id" },
+          { inp: "jug3", hid: "jug3Id" },
+          { inp: "jug4", hid: "jug4Id" }
+        ].forEach(({ inp, hid }) => {
+          const elInp = document.getElementById(inp);
+          const elHid = document.getElementById(hid);
+          elInp.addEventListener("input", () => {
+            const coincidente = jugadoresCatalogo.find(
+              (j) =>
+                MotorPadel.normalizarClaveJugador(j.nombre) ===
+                MotorPadel.normalizarClaveJugador(elInp.value)
+            );
+            elHid.value = coincidente ? coincidente.id : "";
+            sincronizarSelectorSacador();
+          });
+          elInp.addEventListener("change", () => {
+            const coincidente = jugadoresCatalogo.find(
+              (j) =>
+                MotorPadel.normalizarClaveJugador(j.nombre) ===
+                MotorPadel.normalizarClaveJugador(elInp.value)
+            );
+            elHid.value = coincidente ? coincidente.id : "";
+            sincronizarSelectorSacador();
+          });
         });
 
         document.getElementById("plantillaSelect").addEventListener("change", (e) => {
@@ -2097,22 +2084,10 @@
 
         document.getElementById("formNuevoPartido").addEventListener("submit", async (e) => {
           e.preventDefault();
-          const j1 = asegurarJugadorEnCatalogo(
-            document.getElementById("jug1Id").value,
-            document.getElementById("jug1").value
-          );
-          const j2 = asegurarJugadorEnCatalogo(
-            document.getElementById("jug2Id").value,
-            document.getElementById("jug2").value
-          );
-          const j3 = asegurarJugadorEnCatalogo(
-            document.getElementById("jug3Id").value,
-            document.getElementById("jug3").value
-          );
-          const j4 = asegurarJugadorEnCatalogo(
-            document.getElementById("jug4Id").value,
-            document.getElementById("jug4").value
-          );
+          const j1 = obtenerIdJugadorDesdeEntrada("jug1", "jug1Id");
+          const j2 = obtenerIdJugadorDesdeEntrada("jug2", "jug2Id");
+          const j3 = obtenerIdJugadorDesdeEntrada("jug3", "jug3Id");
+          const j4 = obtenerIdJugadorDesdeEntrada("jug4", "jug4Id");
 
           const colorA = document.getElementById("colorParejaA").value || "#1d4ed8";
           const colorB = document.getElementById("colorParejaB").value || "#dc2626";
@@ -2514,6 +2489,23 @@
           cerrarAsistenteDetallado();
           guardarPrefs();
           renderizarPartidoVivo();
+        });
+
+        document.getElementById("btnReiniciarDatosPrueba").addEventListener("click", () => {
+          pedirConfirmacion(
+            "Reiniciar datos de prueba",
+            "Se borrarán los partidos de prueba y el catálogo volverá a los 4 jugadores iniciales con su ID permanente único. ¿Continuar?",
+            async () => {
+              await limpiarDatosDePruebaCompletos();
+              cargarCatalogoJugadores();
+              renderizarControlesJugadoresGuardados();
+              renderizarCatalogoJugadores();
+              renderizarHistorial();
+              renderizarPapelera();
+              renderizarPartidoVivo();
+              renderizarInicio();
+            }
+          );
         });
 
         document.addEventListener("visibilitychange", () => {
