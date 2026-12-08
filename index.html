@@ -676,6 +676,15 @@
         modoPorDefecto: "rapido"
       };
 
+      function normalizarClaveNombre(nombre) {
+        return String(nombre || "")
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .trim()
+          .toLowerCase()
+          .replace(/\s+/g, " ");
+      }
+
       function cargarPrefs() {
         try {
           const raw = localStorage.getItem(LS_PREFS);
@@ -706,6 +715,72 @@
         } catch (_) {}
       }
 
+      function reemplazarIdJugadorEnPartido(partido, idViejo, idNuevo) {
+        if (!idViejo || !idNuevo || idViejo === idNuevo) return partido;
+        const copia = JSON.parse(JSON.stringify(partido));
+        let tocado = false;
+
+        copia.jugadores = (copia.jugadores || []).filter((j) => {
+          if (j.id === idViejo) {
+            tocado = true;
+            return false;
+          }
+          return true;
+        });
+
+        for (const par of copia.parejas || []) {
+          if (Array.isArray(par.jugadoresIds)) {
+            par.jugadoresIds = par.jugadoresIds.map((id) => {
+              if (id === idViejo) {
+                tocado = true;
+                return idNuevo;
+              }
+              return id;
+            });
+          }
+        }
+
+        if (Array.isArray(copia.rotacionSaque)) {
+          copia.rotacionSaque = copia.rotacionSaque.map((id) => (id === idViejo ? idNuevo : id));
+        }
+
+        for (const ev of copia.eventos || []) {
+          if (ev.jugadorId === idViejo) ev.jugadorId = idNuevo;
+          if (Array.isArray(ev.ordenSaque)) {
+            ev.ordenSaque = ev.ordenSaque.map((id) => (id === idViejo ? idNuevo : id));
+          }
+        }
+
+        return tocado ? MotorPadel.reproducirPartido(copia) : partido;
+      }
+
+      function deduplicarCatalogoJugadores() {
+        const mapaPorClave = new Map();
+        const limpia = [];
+
+        for (const j of jugadoresCatalogo) {
+          if (!j || !String(j.nombre || "").trim()) continue;
+          const clave = normalizarClaveNombre(j.nombre);
+          if (!mapaPorClave.has(clave)) {
+            const item = { id: j.id, nombre: String(j.nombre).trim() };
+            mapaPorClave.set(clave, item);
+            limpia.push(item);
+          } else {
+            const canonico = mapaPorClave.get(clave);
+            for (let i = 0; i < partidosCache.length; i++) {
+              partidosCache[i] = reemplazarIdJugadorEnPartido(
+                partidosCache[i],
+                j.id,
+                canonico.id
+              );
+            }
+          }
+        }
+
+        jugadoresCatalogo = limpia;
+        guardarCatalogoJugadores();
+      }
+
       function cargarCatalogoJugadores() {
         try {
           const raw = localStorage.getItem(LS_JUGADORES);
@@ -724,40 +799,50 @@
           ];
         }
 
-        // Sincronizar con jugadores presentes en partidos guardados
         for (const p of partidosCache) {
           for (const j of p.jugadores || []) {
-            if (!jugadoresCatalogo.some((x) => x.id === j.id)) {
-              jugadoresCatalogo.push({ id: j.id, nombre: j.nombre });
+            const clave = normalizarClaveNombre(j.nombre);
+            const existe = jugadoresCatalogo.some(
+              (x) => x.id === j.id || normalizarClaveNombre(x.nombre) === clave
+            );
+            if (!existe) {
+              jugadoresCatalogo.push({ id: j.id, nombre: String(j.nombre || "").trim() });
             }
           }
         }
-        guardarCatalogoJugadores();
+
+        deduplicarCatalogoJugadores();
       }
 
       function asegurarJugadorEnCatalogo(idSugerido, nombre) {
         const nom = String(nombre || "").trim();
         if (!nom) return { id: idSugerido || "jug_" + Date.now().toString(36), nombre: "Jugador" };
+        const clave = normalizarClaveNombre(nom);
+
         if (idSugerido) {
-          const existentePorId = jugadoresCatalogo.find((j) => j.id === idSugerido);
-          if (existentePorId) {
-            existentePorId.nombre = nom;
-            guardarCatalogoJugadores();
-            return { id: existentePorId.id, nombre: existentePorId.nombre };
+          const porId = jugadoresCatalogo.find((j) => j.id === idSugerido);
+          if (porId) {
+            porId.nombre = nom;
+            deduplicarCatalogoJugadores();
+            return { id: porId.id, nombre: porId.nombre };
           }
         }
-        const existentePorNombre = jugadoresCatalogo.find(
-          (j) => j.nombre.toLowerCase() === nom.toLowerCase()
+
+        const porNombre = jugadoresCatalogo.find(
+          (j) => normalizarClaveNombre(j.nombre) === clave
         );
-        if (existentePorNombre) {
-          return { id: existentePorNombre.id, nombre: existentePorNombre.nombre };
+        if (porNombre) {
+          return { id: porNombre.id, nombre: porNombre.nombre };
         }
+
         const nuevo = {
-          id: idSugerido || "jug_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6),
+          id:
+            idSugerido ||
+            "jug_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6),
           nombre: nom
         };
         jugadoresCatalogo.push(nuevo);
-        guardarCatalogoJugadores();
+        deduplicarCatalogoJugadores();
         return nuevo;
       }
 
@@ -1270,7 +1355,6 @@
         const restadorParejaNombre =
           p.marcador.parejaRestadora === parA.id ? parA.nombre : parB.nombre;
 
-        // Cada fila muestra únicamente los puntos individuales de esa pareja
         const ptsFilaA = p.estado === "en_curso" ? p.marcador.puntosIndividualesA : "-";
         const ptsFilaB = p.estado === "en_curso" ? p.marcador.puntosIndividualesB : "-";
 
@@ -1333,7 +1417,6 @@
         renderizarInicio();
       }
 
-      // DESARROLLO PUNTO A PUNTO
       function obtenerSetsDisponiblesParaVista(partido) {
         const lista = [];
         for (const s of partido.sets || []) {
@@ -1875,15 +1958,34 @@
 
             const catItem = jugadoresCatalogo.find((x) => x.id === jid);
             if (catItem) catItem.nombre = nuevoNom;
-            guardarCatalogoJugadores();
+
+            const claveNueva = normalizarClaveNombre(nuevoNom);
+            const otroConMismoNombre = jugadoresCatalogo.find(
+              (x) => x.id !== jid && normalizarClaveNombre(x.nombre) === claveNueva
+            );
 
             for (let i = 0; i < partidosCache.length; i++) {
-              const pActualizado = MotorPadel.renombrarJugadorEnPartido(
+              partidosCache[i] = MotorPadel.renombrarJugadorEnPartido(
                 partidosCache[i],
                 jid,
                 nuevoNom
               );
-              await guardarPartidoEnPersistencia(pActualizado);
+              if (otroConMismoNombre) {
+                partidosCache[i] = reemplazarIdJugadorEnPartido(
+                  partidosCache[i],
+                  jid,
+                  otroConMismoNombre.id
+                );
+              }
+            }
+
+            if (otroConMismoNombre) {
+              jugadoresCatalogo = jugadoresCatalogo.filter((x) => x.id !== jid);
+            }
+            deduplicarCatalogoJugadores();
+
+            for (let i = 0; i < partidosCache.length; i++) {
+              await guardarPartidoEnPersistencia(partidosCache[i]);
             }
 
             renderizarCatalogoJugadores();
@@ -1953,7 +2055,7 @@
         sel1.innerHTML = p.jugadores
           .map((j) => '<option value="' + j.id + '">' + j.nombre + "</option>")
           .join("");
-        sel1.value = p.marcador.sacadorId;
+        sel1.value = (p.gameEnCurso && p.gameEnCurso.sacadorInicialId) || p.marcador.sacadorId;
 
         function actualizarOpcionesSegundo() {
           const primerId = sel1.value;
@@ -2129,7 +2231,6 @@
           renderizarPartidoVivo();
         });
 
-        // Punto a punto
         document.getElementById("btnVerPuntoAPuntoVivo").addEventListener("click", () => {
           const panel = document.getElementById("panelPuntoAPunto");
           const visible = panel.style.display !== "none";
@@ -2149,7 +2250,6 @@
           renderizarSelectorGamesYListaPuntos();
         });
 
-        // Modal corregir punto
         ["corrParejaSelect", "corrTipoSelect", "corrVarianteSelect", "corrJugadorSelect"].forEach(
           (id) => {
             document.getElementById(id).addEventListener("change", () => {
@@ -2185,7 +2285,6 @@
           renderizarSelectoresPuntoAPunto();
         });
 
-        // Decisión mayoría de sets
         document.getElementById("btnMayoriaTerminar").addEventListener("click", async () => {
           const p = obtenerPartidoActivo();
           if (!p) return;
@@ -2338,7 +2437,6 @@
           renderizarPartidoVivo();
         });
 
-        // Modal recuperación al abrir
         document.getElementById("btnModalContinuar").addEventListener("click", () => {
           document.getElementById("modalRecuperar").classList.remove("abierto");
           mostrarPantalla("vivo");
@@ -2370,7 +2468,6 @@
           renderizarInicio();
         });
 
-        // Modal confirmación genérico
         document.getElementById("btnCancelarConfirmarAccion").addEventListener("click", () => {
           accionConfirmarCallback = null;
           document.getElementById("modalConfirmarAccion").classList.remove("abierto");
@@ -2383,7 +2480,6 @@
           if (cb) await cb();
         });
 
-        // Filtros historial
         ["filtroJugadorInput", "filtroEstadoSelect", "filtroFechaDesde", "filtroFechaHasta"].forEach(
           (id) => {
             document.getElementById(id).addEventListener("input", renderizarHistorial);
@@ -2391,7 +2487,6 @@
           }
         );
 
-        // Navegación
         document.querySelectorAll(".nav-btn[data-pantalla]").forEach((btn) => {
           btn.addEventListener("click", () => mostrarPantalla(btn.getAttribute("data-pantalla")));
         });
@@ -2399,7 +2494,6 @@
         document.getElementById("btnIrVivo").addEventListener("click", () => mostrarPantalla("vivo"));
         document.getElementById("btnVivoNuevo").addEventListener("click", () => mostrarPantalla("nuevo"));
 
-        // Tema y preferencias
         document.getElementById("btnTema").addEventListener("click", () => {
           const ciclo = { sistema: "claro", claro: "oscuro", oscuro: "sistema" };
           prefs.tema = ciclo[prefs.tema] || "sistema";

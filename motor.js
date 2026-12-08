@@ -369,7 +369,8 @@
       tipoEvento === "cierre_set" ||
       tipoEvento === "cierre_partido" ||
       tipoEvento === "decision_mayoria_sets" ||
-      tipoEvento === "cambiar_sacador"
+      tipoEvento === "cambiar_sacador" ||
+      tipoEvento === "corregir_punto"
     );
   }
 
@@ -402,8 +403,6 @@
         ultimoControlPorObjetivo.set(ev.objetivoEventoId, { tipo: "deshacer", idx: i });
       } else if (ev.tipoEvento === "rehacer" && ev.objetivoEventoId) {
         ultimoControlPorObjetivo.set(ev.objetivoEventoId, { tipo: "rehacer", idx: i });
-      } else if (ev.tipoEvento === "corregir_punto" && ev.objetivoEventoId) {
-        correccionesPorEventoId.set(ev.objetivoEventoId, ev);
       } else if (ev.tipoEvento === "revertir_cierre_set" && ev.objetivoEventoId) {
         ultimoControlPorObjetivo.set(ev.objetivoEventoId, {
           tipo: "revertir_cierre_set",
@@ -423,6 +422,15 @@
       } else if (control.tipo === "revertir_cierre_set") {
         item.activo = false;
         item.revertido = true;
+      }
+    }
+
+    for (const ev of eventos) {
+      if (ev.tipoEvento === "corregir_punto" && ev.objetivoEventoId) {
+        const estCorr = activosPorId.get(ev.id);
+        if (estCorr && estCorr.activo) {
+          correccionesPorEventoId.set(ev.objetivoEventoId, ev);
+        }
       }
     }
 
@@ -671,6 +679,11 @@
           });
         }
 
+        const setAntes = numeroSetActual;
+        const gameAntes = numeroGameEnSet;
+        const setsCerradosAntes = setsHistorial.length;
+        const estadoPartidoAntes = estadoPartido;
+
         const reglasSet = obtenerReglasDeSet(p.reglasActuales, numeroSetActual);
         const esTB = gameEnCurso.esTieBreak;
         const esSTB = gameEnCurso.esSuperTieBreak;
@@ -744,7 +757,16 @@
           ptsGameB += 1;
         }
 
-        const marcadorDespues = formatearMarcadorGame(
+        const ganadorGame =
+          esTB || esSTB
+            ? determinarGanadorTieBreak(ptsGameA, ptsGameB, tbCfg)
+            : determinarGanadorGameNormal(ptsGameA, ptsGameB, reglasSet);
+
+        if (ganadorGame) {
+          cerrarGame(ganadorGame, esTB || esSTB);
+        }
+
+        let marcadorDespues = formatearMarcadorGame(
           ptsGameA,
           ptsGameB,
           reglasSet,
@@ -753,11 +775,25 @@
           ptsGameB
         );
 
+        let hitoCierre = null;
+        if (ganadorGame) {
+          if (estadoPartidoAntes === "en_curso" && estadoPartido !== "en_curso") {
+            hitoCierre = "partido";
+            marcadorDespues = "Partido";
+          } else if (setsHistorial.length > setsCerradosAntes) {
+            hitoCierre = "set";
+            marcadorDespues = "Set";
+          } else {
+            hitoCierre = "game";
+            marcadorDespues = "Game";
+          }
+        }
+
         const registroPunto = {
           eventoId: ev.id,
           numero: puntosCalculados.length + 1,
-          set: numeroSetActual,
-          game: numeroGameEnSet,
+          set: setAntes,
+          game: gameAntes,
           esTieBreak: esTB,
           esSuperTieBreak: esSTB,
           ganadorPareja: ganadorPunto,
@@ -769,6 +805,7 @@
           esSaque,
           marcadorAntes,
           marcadorDespues,
+          hitoCierre,
           puntosGameAntes: ptsAntesObj,
           puntosGameDespues: { A: ptsGameA, B: ptsGameB },
           marcas: {
@@ -787,20 +824,26 @@
           }
         };
 
-        puntosCalculados.push(registroPunto);
-        gameEnCurso.puntos.push(registroPunto);
-
-        const ganadorGame =
-          esTB || esSTB
-            ? determinarGanadorTieBreak(ptsGameA, ptsGameB, tbCfg)
-            : determinarGanadorGameNormal(ptsGameA, ptsGameB, reglasSet);
-
-        if (ganadorGame) {
-          cerrarGame(ganadorGame, esTB || esSTB);
-        } else if ((esTB || esSTB) && tbCfg.cambioLadoCadaPuntos > 0) {
+        if (!ganadorGame && (esTB || esSTB) && tbCfg.cambioLadoCadaPuntos > 0) {
           const totalPtsTB = ptsGameA + ptsGameB;
           if (totalPtsTB > 0 && totalPtsTB % tbCfg.cambioLadoCadaPuntos === 0) {
             registroPunto.cambioDeLadoDespues = true;
+          }
+        }
+
+        puntosCalculados.push(registroPunto);
+        const setDestino = setsHistorial.find((s) => s.numero === setAntes);
+        if (setDestino) {
+          const gameDestino = (setDestino.games || []).find((g) => g.gameNumero === gameAntes);
+          if (gameDestino) {
+            gameDestino.puntos.push(registroPunto);
+          }
+        } else if (setEnCurso && setEnCurso.numero === setAntes) {
+          if (gameEnCurso && gameEnCurso.setNumero === setAntes && gameEnCurso.gameNumero === gameAntes) {
+            gameEnCurso.puntos.push(registroPunto);
+          } else {
+            const gPrev = (setEnCurso.games || []).find((g) => g.gameNumero === gameAntes);
+            if (gPrev) gPrev.puntos.push(registroPunto);
           }
         }
       } else if (ev.tipoEvento === "decision_mayoria_sets") {
@@ -923,13 +966,29 @@
     const setsGanadosA = setsHistorial.filter((s) => s.ganador === "pareja_A").length;
     const setsGanadosB = setsHistorial.filter((s) => s.ganador === "pareja_B").length;
 
-    const sacadorActualId = rotacionActual[indiceRotacionGlobal % rotacionActual.length];
+    const esTBActual = Boolean(
+      estadoPartido === "en_curso" &&
+        (gameEnCurso.esTieBreak || gameEnCurso.esSuperTieBreak)
+    );
+    const reglasActualesSet = obtenerReglasDeSet(p.reglasActuales, numeroSetActual);
+    const configTBActual =
+      gameEnCurso && gameEnCurso.esSuperTieBreak
+        ? reglasActualesSet.superTieBreak
+        : reglasActualesSet.tieBreak;
+
+    const sacadorActualId = esTBActual
+      ? sacadorEnTieBreak(
+          rotacionActual,
+          indiceSacadorInicioTB,
+          puntosEnTB + 1,
+          configTBActual
+        )
+      : rotacionActual[indiceRotacionGlobal % rotacionActual.length];
     const parejaSacadoraActual = parejaDeJugador(p, sacadorActualId);
     const parejaRestadoraActual = parejaSacadoraActual
       ? parejaContraria(parejaSacadoraActual)
       : null;
 
-    const reglasActualesSet = obtenerReglasDeSet(p.reglasActuales, numeroSetActual);
     const tocaCambioLadoEnGames =
       Boolean(reglasActualesSet.cambiosDeLadoEnGamesImpares) &&
       (gamesA + gamesB) % 2 === 1;
@@ -949,11 +1008,6 @@
       numeroGameEnSet === 1 &&
       gameEnCurso.puntos.length === 0 &&
       !yaSeEligioInicioSet;
-
-    const esTBActual = Boolean(
-      estadoPartido === "en_curso" &&
-        (gameEnCurso.esTieBreak || gameEnCurso.esSuperTieBreak)
-    );
 
     const ptsIndivA =
       estadoPartido === "en_curso"
@@ -1259,16 +1313,27 @@
     const ptPrevNuevo = ptsCandidatos.find((x) => x.eventoId === eventoPuntoId);
 
     const cambiosMarcador = [];
-    const setsPrev = actual.sets.map((s) => `${s.numero}:${s.gamesA}-${s.gamesB}:${s.ganador || "-"}`).join("|");
-    const setsNuevos = candidato.sets.map((s) => `${s.numero}:${s.gamesA}-${s.gamesB}:${s.ganador || "-"}`).join("|");
+    const setsPrev = actual.sets
+      .map((s) => `${s.numero}:${s.gamesA}-${s.gamesB}:${s.ganador || "-"}`)
+      .join("|");
+    const setsNuevos = candidato.sets
+      .map((s) => `${s.numero}:${s.gamesA}-${s.gamesB}:${s.ganador || "-"}`)
+      .join("|");
     if (setsPrev !== setsNuevos) {
       cambiosMarcador.push("Cambia el resultado o ganador de algún set.");
     }
 
     const ganaSetAntes = actual.sets.find((s) => ptPrevActual && s.numero === ptPrevActual.set);
-    const ganaSetDespues = candidato.sets.find((s) => ptPrevNuevo && s.numero === ptPrevNuevo.set);
-    if ((ganaSetAntes && ganaSetAntes.ganador) !== (ganaSetDespues && ganaSetDespues.ganador)) {
-      cambiosMarcador.push("Cambia quién gana el set " + (ptPrevActual ? ptPrevActual.set : "") + ".");
+    const ganaSetDespues = candidato.sets.find(
+      (s) => ptPrevNuevo && s.numero === ptPrevNuevo.set
+    );
+    if (
+      (ganaSetAntes && ganaSetAntes.ganador) !==
+      (ganaSetDespues && ganaSetDespues.ganador)
+    ) {
+      cambiosMarcador.push(
+        "Cambia quién gana el set " + (ptPrevActual ? ptPrevActual.set : "") + "."
+      );
     }
 
     const posActual = ptsActuales.findIndex((x) => x.eventoId === eventoPuntoId);
@@ -1276,14 +1341,14 @@
     const posterioresNuevos = posActual >= 0 ? ptsCandidatos.slice(posActual + 1) : [];
 
     const gameTerminoAntes =
-      ptPrevActual &&
-      ptPrevActual.marcadorDespues &&
-      (ptPrevActual.marcadorDespues.includes("Game") ||
-        (ptPrevNuevo &&
-          (ptPrevNuevo.set !== ptPrevActual.set || ptPrevNuevo.game !== ptPrevActual.game)));
+      Boolean(ptPrevActual) &&
+      Boolean(ptPrevNuevo) &&
+      (ptPrevNuevo.set !== ptPrevActual.set ||
+        ptPrevNuevo.game !== ptPrevActual.game ||
+        ptPrevNuevo.hitoCierre !== ptPrevActual.hitoCierre);
 
     if (gameTerminoAntes) {
-      cambiosMarcador.push("Este cambio hace que el game termine antes o cambie de game/set.");
+      cambiosMarcador.push("Cambia en qué punto se cierra el game/set.");
     }
 
     let puntosPosterioresAfectados = 0;
@@ -1291,7 +1356,13 @@
     for (let i = 0; i < maxLen; i++) {
       const a = posterioresActuales[i];
       const b = posterioresNuevos[i];
-      if (!a || !b || a.set !== b.set || a.game !== b.game || a.marcadorDespues !== b.marcadorDespues) {
+      if (
+        !a ||
+        !b ||
+        a.set !== b.set ||
+        a.game !== b.game ||
+        a.marcadorDespues !== b.marcadorDespues
+      ) {
         puntosPosterioresAfectados += 1;
       }
     }
@@ -1544,13 +1615,16 @@
   function exportarPartidoJSON(partido) {
     const p = reproducirPartido(partido);
     const payload = {
-      esquemaVersion: "1.2.0-fase3",
+      esquemaVersion: "1.2.1-fase3",
       exportadoEn: new Date().toISOString(),
       partido: p,
       diccionarioCampos: {
-        eventos: "Lista cronológica única de puntos, cierres manuales, correcciones, cambios de sacador, decisiones de sets, reanudaciones y deshacer/rehacer.",
-        puntosCalculados: "Secuencia de puntos activos con marcadorAntes, marcadorDespues, tipoJugada, variante (por_tres, por_cuatro o null), saque y marcas.",
-        marcas: "break (punto de break), oro (punto de oro), decisivo (punto clave/tie-break), corregido (si tuvo corrección)."
+        eventos:
+          "Lista cronológica única de puntos, cierres manuales, correcciones, cambios de sacador, decisiones de sets, reanudaciones y deshacer/rehacer.",
+        puntosCalculados:
+          "Secuencia de puntos activos con marcadorAntes, marcadorDespues (o Game/Set/Partido al cerrar), tipoJugada, variante (por_tres, por_cuatro o null), saque y marcas.",
+        marcas:
+          "break (punto de break), oro (punto de oro), decisivo (punto clave/tie-break), corregido (si tuvo corrección)."
       }
     };
     return JSON.stringify(payload, null, 2);
