@@ -827,7 +827,7 @@
         });
       }
 
-      async limpiarDatosDePruebaCompletos() {
+      async function limpiarDatosDePruebaCompletos() {
         partidosCache = [];
         partidoActivoId = null;
         jugadoresCatalogo = JSON.parse(JSON.stringify(JUGADORES_BASE_INICIALES));
@@ -2184,6 +2184,10 @@
 
         document.getElementById("btnModoRegistro").addEventListener("click", () => {
           modoDetallado = !modoDetallado;
+          prefs.modoPorDefecto = modoDetallado ? "detallado" : "rapido";
+          guardarPrefs();
+          const selModoCfg = document.getElementById("defaultModoRegistroSelect");
+          if (selModoCfg) selModoCfg.value = prefs.modoPorDefecto;
           cerrarAsistenteDetallado();
           renderizarPartidoVivo();
         });
