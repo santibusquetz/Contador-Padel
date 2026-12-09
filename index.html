@@ -415,6 +415,65 @@
     <!-- PANTALLA JUGADORES Y ESTADÍSTICAS -->
     <section id="pantalla-estadisticas" class="pantalla" style="display:none;">
       <div class="tarjeta">
+        <h2>Estadísticas</h2>
+        <p class="muted">
+          Se calculan desde los puntos registrados en cada partido. Los partidos incompletos suman sus puntos, games y jugadas;
+          solo las victorias y derrotas dependen de la casilla “Cuenta para victorias y derrotas” del Historial.
+        </p>
+        <div class="fila-grid">
+          <div class="campo">
+            <label for="estJugadorSelect">Jugador</label>
+            <select id="estJugadorSelect"><option value="">Todos</option></select>
+          </div>
+          <div class="campo">
+            <label for="estParejaSelect">Pareja</label>
+            <select id="estParejaSelect"><option value="">Todas</option></select>
+          </div>
+          <div class="campo">
+            <label for="estEstadoSelect">Estado del partido</label>
+            <select id="estEstadoSelect">
+              <option value="todos">Todos</option>
+              <option value="completado">Solo completados</option>
+              <option value="finalizado_anticipadamente">Finalizados anticipadamente</option>
+              <option value="abandonado">Abandonados</option>
+              <option value="interrumpido">Interrumpidos</option>
+              <option value="sin_ganador_determinado">Sin ganador determinado</option>
+              <option value="en_curso">En curso</option>
+            </select>
+          </div>
+          <div class="campo">
+            <label for="estFechaDesde">Desde</label>
+            <input type="date" id="estFechaDesde" />
+          </div>
+          <div class="campo">
+            <label for="estFechaHasta">Hasta</label>
+            <input type="date" id="estFechaHasta" />
+          </div>
+        </div>
+        <button type="button" class="btn" id="btnEstLimpiar">Limpiar filtros</button>
+      </div>
+
+      <div class="tarjeta">
+        <h3>Acumulados</h3>
+        <div id="estAcumulados"></div>
+      </div>
+
+      <div class="tarjeta">
+        <h3>Por jugador</h3>
+        <div id="estJugadores"></div>
+      </div>
+
+      <div class="tarjeta">
+        <h3>Por pareja</h3>
+        <div id="estParejas"></div>
+      </div>
+
+      <div class="tarjeta">
+        <h3>Cómo se calcula cada cifra</h3>
+        <div id="estFormulas"></div>
+      </div>
+
+      <div class="tarjeta">
         <h2>Jugadores guardados</h2>
         <p class="muted">
           Cada jugador tiene su ID permanente único. Si cambiás su nombre acá, conserva su ID en todos sus partidos.
@@ -652,6 +711,7 @@
   </div>
 
   <script src="motor.js"></script>
+  <script src="estadisticas.js"></script>
   <script>
     (function () {
       "use strict";
@@ -1007,6 +1067,8 @@
         if (nombrePantalla === "historial") renderizarHistorial();
         if (nombrePantalla === "papelera") renderizarPapelera();
         if (nombrePantalla === "estadisticas") {
+          renderizarFiltrosEstadisticas();
+          renderizarEstadisticas();
           renderizarCatalogoJugadores();
           renderizarVistaPreviaWinners();
         }
@@ -1958,6 +2020,170 @@
           });
         });
       }
+
+      function escEst(t) {
+        return String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+      }
+
+      function filaEst(etiqueta, valor) {
+        return '<div class="est-fila"><span>' + escEst(etiqueta) + "</span><span>" + valor + "</span></div>";
+      }
+
+      function partidosParaEstadisticas() {
+        return partidosCache.map((p) => {
+          try {
+            return MotorPadel.reproducirPartido(p);
+          } catch (e) {
+            return p;
+          }
+        });
+      }
+
+      function renderizarFiltrosEstadisticas() {
+        const selJ = document.getElementById("estJugadorSelect");
+        const selP = document.getElementById("estParejaSelect");
+        if (!selJ || !selP) return;
+        const opc = EstadisticasPadel.opcionesFiltro(partidosCache);
+        const vJ = selJ.value;
+        const vP = selP.value;
+        selJ.innerHTML =
+          '<option value="">Todos</option>' +
+          opc.jugadores.map((j) => '<option value="' + escEst(j.id) + '">' + escEst(j.nombre) + "</option>").join("");
+        selP.innerHTML =
+          '<option value="">Todas</option>' +
+          opc.parejas.map((x) => '<option value="' + escEst(x.id) + '">' + escEst(x.nombre) + "</option>").join("");
+        if (opc.jugadores.some((j) => j.id === vJ)) selJ.value = vJ;
+        if (opc.parejas.some((x) => x.id === vP)) selP.value = vP;
+      }
+
+      function renderizarEstadisticas() {
+        const contAcum = document.getElementById("estAcumulados");
+        if (!contAcum) return;
+        const ES = EstadisticasPadel;
+        const filtros = {
+          jugadorId: document.getElementById("estJugadorSelect").value,
+          parejaKey: document.getElementById("estParejaSelect").value,
+          estado: document.getElementById("estEstadoSelect").value,
+          fechaDesde: document.getElementById("estFechaDesde").value,
+          fechaHasta: document.getElementById("estFechaHasta").value
+        };
+        const r = ES.calcular(partidosParaEstadisticas(), filtros);
+        const a = r.acumulados;
+        const etiquetasEstado = {
+          en_curso: "En curso",
+          interrumpido: "Interrumpidos",
+          completado: "Completados",
+          finalizado_anticipadamente: "Finalizados anticipadamente",
+          abandonado: "Abandonados",
+          sin_ganador_determinado: "Sin ganador determinado"
+        };
+
+        if (a.partidos === 0) {
+          contAcum.innerHTML = '<p class="muted">No hay partidos que coincidan con estos filtros.</p>';
+          document.getElementById("estJugadores").innerHTML = "";
+          document.getElementById("estParejas").innerHTML = "";
+        } else {
+          const porEstado = Object.keys(etiquetasEstado)
+            .filter((k) => a.porEstado[k] > 0)
+            .map((k) => etiquetasEstado[k] + ": " + a.porEstado[k])
+            .join(" · ");
+          contAcum.innerHTML =
+            filaEst("Partidos incluidos", "<strong>" + a.partidos + "</strong>") +
+            filaEst("Por estado", escEst(porEstado)) +
+            filaEst(
+              "Cuentan para victorias y derrotas",
+              a.cuentanVictorias + " (con ganador: " + a.conGanadorQueCuentan + " · sin ganador: " + a.sinGanadorQueCuentan + ")"
+            ) +
+            filaEst("No cuentan para victorias y derrotas", a.noCuentan) +
+            filaEst("Puntos registrados", a.puntosTotales) +
+            filaEst(
+              "Puntos clasificados (winner/error con jugador)",
+              ES.textoPorcentaje(ES.porcentaje(a.puntosClasificados, a.puntosTotales))
+            );
+
+          document.getElementById("estJugadores").innerHTML = r.jugadores
+            .map((j) => {
+              const d = ES.derivadosJugador(j);
+              return (
+                '<div class="est-bloque"><h4>' +
+                escEst(j.nombre) +
+                "</h4>" +
+                '<div class="est-titulo">Resultados</div>' +
+                filaEst("Partidos jugados", j.partidos) +
+                filaEst("Partidos que cuentan para victorias", j.cuentanVictorias) +
+                filaEst("Victorias · Derrotas", j.victorias + " · " + j.derrotas) +
+                filaEst("% de victorias", ES.textoPorcentaje(d.pctVictorias)) +
+                (j.sinGanador > 0 ? filaEst("Cuentan pero sin ganador", j.sinGanador) : "") +
+                filaEst("No cuentan para victorias", j.noCuentan) +
+                '<div class="est-titulo">Sets, games y puntos</div>' +
+                filaEst("Sets ganados · perdidos", j.setsGanados + " · " + j.setsPerdidos) +
+                filaEst("Games ganados · perdidos", j.gamesGanados + " · " + j.gamesPerdidos) +
+                filaEst("Puntos ganados · perdidos", j.puntosGanados + " · " + j.puntosPerdidos) +
+                filaEst("% de puntos ganados", ES.textoPorcentaje(d.pctPuntos)) +
+                '<div class="est-titulo">Jugadas clasificadas</div>' +
+                filaEst("Winners", j.winners + " (por tres: " + j.porTres + " · por cuatro: " + j.porCuatro + ")") +
+                filaEst("Errores no forzados", j.erroresNoForzados) +
+                filaEst("Errores forzados", j.erroresForzados) +
+                filaEst("Relación winners/errores", ES.textoRelacion(d.relacionWinnersErrores, "winners", "errores")) +
+                filaEst("Efectividad", ES.textoPorcentaje(d.efectividad)) +
+                filaEst("Cobertura de clasificación", ES.textoPorcentaje(d.cobertura)) +
+                '<div class="est-titulo">Saque, resto y puntos clave</div>' +
+                filaEst("Puntos ganados al saque (cuando saca él)", ES.textoPorcentaje(d.saquePropio)) +
+                filaEst("Puntos ganados al resto (su pareja)", ES.textoPorcentaje(d.resto)) +
+                filaEst("Puntos de break a favor (convertidos)", ES.textoPorcentaje(d.breakFavor)) +
+                filaEst("Puntos de break en contra (salvados)", ES.textoPorcentaje(d.breakContra)) +
+                filaEst("Puntos de oro ganados", ES.textoPorcentaje(d.oro)) +
+                filaEst("Puntos decisivos ganados", ES.textoPorcentaje(d.decisivos)) +
+                filaEst("Racha máxima de puntos ganados · perdidos", j.rachaMaxGanada + " · " + j.rachaMaxPerdida) +
+                "</div>"
+              );
+            })
+            .join("");
+
+          document.getElementById("estParejas").innerHTML = r.parejas
+            .map((x) => {
+              const d = ES.derivadosPareja(x);
+              return (
+                '<div class="est-bloque"><h4>' +
+                escEst(x.nombre) +
+                "</h4>" +
+                filaEst("Partidos juntos", x.partidos) +
+                filaEst("Victorias · Derrotas", x.victorias + " · " + x.derrotas) +
+                filaEst("% de victorias", ES.textoPorcentaje(d.pctVictorias)) +
+                filaEst("No cuentan para victorias", x.noCuentan) +
+                filaEst("Sets ganados · perdidos", x.setsGanados + " · " + x.setsPerdidos) +
+                filaEst("Games ganados · perdidos", x.gamesGanados + " · " + x.gamesPerdidos) +
+                filaEst("Puntos ganados · perdidos", x.puntosGanados + " · " + x.puntosPerdidos) +
+                filaEst("% de puntos ganados", ES.textoPorcentaje(d.pctPuntos)) +
+                filaEst("Efectividad al saque", ES.textoPorcentaje(d.saque)) +
+                filaEst("Efectividad al resto", ES.textoPorcentaje(d.resto)) +
+                "</div>"
+              );
+            })
+            .join("");
+        }
+
+        document.getElementById("estFormulas").innerHTML = ES.FORMULAS.map(
+          (f) =>
+            '<details style="margin-bottom:6px;"><summary style="cursor:pointer; font-weight:700;">' +
+            escEst(f.nombre) +
+            '</summary><p class="muted" style="margin:6px 0 4px;">' +
+            escEst(f.texto) +
+            "</p></details>"
+        ).join("");
+      }
+
+      ["estJugadorSelect", "estParejaSelect", "estEstadoSelect", "estFechaDesde", "estFechaHasta"].forEach((id) => {
+        document.getElementById(id).addEventListener("change", renderizarEstadisticas);
+      });
+      document.getElementById("btnEstLimpiar").addEventListener("click", () => {
+        document.getElementById("estJugadorSelect").value = "";
+        document.getElementById("estParejaSelect").value = "";
+        document.getElementById("estEstadoSelect").value = "todos";
+        document.getElementById("estFechaDesde").value = "";
+        document.getElementById("estFechaHasta").value = "";
+        renderizarEstadisticas();
+      });
 
       function renderizarVistaPreviaWinners() {
         const cont = document.getElementById("resumenWinnersActivo");

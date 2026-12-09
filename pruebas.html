@@ -64,6 +64,7 @@
   <div id="resultados"></div>
 
   <script src="motor.js"></script>
+  <script src="estadisticas.js"></script>
   <script>
     (function () {
       const resultados = [];
@@ -548,6 +549,99 @@
       } catch (err) {
         assert(false, "Error inesperado ejecutando las pruebas", err && (err.stack || err.message || String(err)));
       }
+
+      // ===== FASE 4: ESTADÍSTICAS =====
+      (() => {
+        const E = EstadisticasPadel;
+        const mk = (reglas, fecha) =>
+          MotorPadel.crearPartido({
+            fechaHora: fecha || "2026-12-01T10:00",
+            jugadores: [
+              { id: "santi", nombre: "Santi" },
+              { id: "bruno", nombre: "Bruno" },
+              { id: "tomas", nombre: "Tomás" },
+              { id: "jero", nombre: "Jero" }
+            ],
+            parejas: [
+              { id: "pareja_A", jugadoresIds: ["santi", "bruno"] },
+              { id: "pareja_B", jugadoresIds: ["tomas", "jero"] }
+            ],
+            ordenSaque: ["santi", "tomas", "bruno", "jero"],
+            primerSacadorId: "santi",
+            reglas: reglas || { cantidadSets: 3 }
+          });
+        const pt = (p, w, o) => MotorPadel.registrarPunto(p, Object.assign({ ganadorPareja: w }, o || {}));
+        const porId = (r) => Object.fromEntries(r.jugadores.map((x) => [x.id, x]));
+
+        // Partido base: game 1 saca Santi, 5 puntos clasificados
+        let s1 = mk();
+        s1 = pt(s1, "pareja_A", { jugadorId: "santi", tipoJugada: "winner" });
+        s1 = pt(s1, "pareja_A", { jugadorId: "bruno", tipoJugada: "winner", variante: "por_tres" });
+        s1 = pt(s1, "pareja_B", { jugadorId: "tomas", tipoJugada: "winner" });
+        s1 = pt(s1, "pareja_A", { jugadorId: "tomas", tipoJugada: "error_no_forzado" });
+        s1 = pt(s1, "pareja_A", { jugadorId: "jero", tipoJugada: "error_forzado" });
+        const j1 = porId(E.calcular([s1], {}));
+
+        assert(j1.santi.winners === 1 && j1.bruno.winners === 1 && j1.bruno.porTres === 1 && j1.tomas.winners === 1, "F4-1. Winners atribuidos al jugador correcto (y por tres)", JSON.stringify([j1.santi.winners, j1.bruno.winners, j1.bruno.porTres, j1.tomas.winners]));
+        assert(j1.tomas.erroresNoForzados === 1 && j1.jero.erroresForzados === 1 && j1.santi.erroresNoForzados === 0, "F4-2. Errores atribuidos al jugador que los cometió", JSON.stringify([j1.tomas.erroresNoForzados, j1.jero.erroresForzados]));
+        assert(j1.santi.puntosGanados === 4 && j1.santi.puntosPerdidos === 1 && j1.tomas.puntosGanados === 1 && j1.tomas.puntosPerdidos === 4, "F4-3. Puntos ganados y perdidos por pareja", JSON.stringify([j1.santi.puntosGanados, j1.santi.puntosPerdidos, j1.tomas.puntosGanados, j1.tomas.puntosPerdidos]));
+        assert(j1.santi.saquePropio.jugados === 5 && j1.santi.saquePropio.ganados === 4 && j1.bruno.saquePropio.jugados === 0, "F4-4. Puntos al saque solo del que saca", JSON.stringify([j1.santi.saquePropio, j1.bruno.saquePropio]));
+        assert(j1.tomas.restoPareja.jugados === 5 && j1.tomas.restoPareja.ganados === 1 && j1.jero.restoPareja.jugados === 5, "F4-5. Puntos al resto por pareja", JSON.stringify(j1.tomas.restoPareja));
+        assert(j1.santi.gamesGanados === 1 && j1.santi.gamesPerdidos === 0 && j1.tomas.gamesGanados === 0 && j1.tomas.gamesPerdidos === 1, "F4-6. Games por pareja", JSON.stringify([j1.santi.gamesGanados, j1.tomas.gamesPerdidos]));
+        assert(j1.santi.rachaMaxGanada === 2 && j1.santi.rachaMaxPerdida === 1 && j1.tomas.rachaMaxGanada === 1 && j1.tomas.rachaMaxPerdida === 2, "F4-7. Rachas de puntos consecutivos", JSON.stringify([j1.santi.rachaMaxGanada, j1.santi.rachaMaxPerdida, j1.tomas.rachaMaxGanada, j1.tomas.rachaMaxPerdida]));
+
+        // Victorias: respetan la casilla "cuenta para victorias"
+        let s2 = mk({ cantidadSets: 1, alLlegarAMayoriaDeSets: "terminar" });
+        for (let i = 0; i < 24; i++) s2 = pt(s2, "pareja_A");
+        let s3 = mk();
+        for (let i = 0; i < 4; i++) s3 = pt(s3, "pareja_A");
+        s3 = MotorPadel.finalizarPartido(s3, { estadoPartido: "finalizado_anticipadamente", motivo: "falta_de_tiempo", ganadorPartido: "pareja_B" });
+        const j2 = porId(E.calcular([s2, s3], {}));
+        assert(s2.estado === "completado" && j2.santi.victorias === 1 && j2.santi.derrotas === 0 && j2.tomas.derrotas === 1 && j2.tomas.victorias === 0, "F4-8. Partido completado suma victoria/derrota", JSON.stringify([j2.santi.victorias, j2.tomas.derrotas]));
+        assert(j2.santi.noCuentan === 1 && j2.tomas.victorias === 0, "F4-9. Partido anticipado NO suma victoria aunque tenga ganador (por defecto)", "noCuentan=" + j2.santi.noCuentan + ", victorias Tomás=" + j2.tomas.victorias);
+        assert(j2.santi.puntosGanados === 28 && j2.santi.gamesGanados === 7 && j2.santi.partidos === 2, "F4-10. Partido incompleto igual suma puntos, games y partidos", JSON.stringify([j2.santi.puntosGanados, j2.santi.gamesGanados, j2.santi.partidos]));
+        const j3 = porId(E.calcular([s2, MotorPadel.actualizarCuentaVictorias(s3, true)], {}));
+        assert(j3.tomas.victorias === 1 && j3.santi.derrotas === 1 && j3.santi.victorias === 1, "F4-11. Activar la casilla hace que el anticipado cuente", JSON.stringify([j3.tomas.victorias, j3.santi.derrotas]));
+        const j4 = porId(E.calcular([MotorPadel.actualizarCuentaVictorias(s2, false)], {}));
+        assert(j4.santi.victorias === 0 && j4.santi.noCuentan === 1 && j4.santi.puntosGanados === 24, "F4-12. Desactivar la casilla en un completado quita la victoria pero conserva los puntos", JSON.stringify([j4.santi.victorias, j4.santi.puntosGanados]));
+        let s4 = mk();
+        for (let i = 0; i < 4; i++) s4 = pt(s4, "pareja_A");
+        s4 = MotorPadel.finalizarPartido(s4, { estadoPartido: "sin_ganador_determinado", motivo: "sin_determinar_ganador", ganadorPartido: null });
+        const j5 = porId(E.calcular([MotorPadel.actualizarCuentaVictorias(s4, true)], {}));
+        assert(j5.santi.victorias === 0 && j5.santi.derrotas === 0 && j5.santi.sinGanador === 1, "F4-13. Cuenta pero sin ganador: no genera victoria ni derrota", JSON.stringify([j5.santi.victorias, j5.santi.derrotas, j5.santi.sinGanador]));
+
+        // Sin datos y cobertura
+        const dRapido = E.derivadosJugador(porId(E.calcular([s2], {})).santi);
+        assert(dRapido.efectividad.den === 0 && E.textoPorcentaje(dRapido.efectividad).indexOf("sin datos") === 0 && dRapido.relacionWinnersErrores.valor === null, "F4-14. Sin jugadas clasificadas: 'sin datos' en vez de un porcentaje", E.textoPorcentaje(dRapido.efectividad));
+        assert(dRapido.cobertura.num === 0 && dRapido.cobertura.den === 24, "F4-15. Cobertura = clasificados / puntos totales", JSON.stringify(dRapido.cobertura));
+        assert(E.textoPorcentaje(E.porcentaje(3, 4)).indexOf("pocos datos") > 0 && E.textoPorcentaje(E.porcentaje(30, 40)).indexOf("pocos datos") < 0, "F4-16. Se avisa 'pocos datos' bajo 10 casos", E.textoPorcentaje(E.porcentaje(3, 4)));
+        const dS1 = E.derivadosJugador(j1.tomas);
+        assert(dS1.efectividad.num === 1 && dS1.efectividad.den === 2, "F4-17. Efectividad = winners / (winners + errores)", JSON.stringify(dS1.efectividad));
+
+        // Break y oro
+        let g = mk({ cantidadSets: 3, setPorDefecto: { puntoDeOro: true } });
+        ["A", "B", "A", "B", "A", "B", "B"].forEach((w) => {
+          g = pt(g, "pareja_" + w);
+        });
+        const jg = porId(E.calcular([g], {}));
+        assert(jg.tomas.breakFavor.jugados === 1 && jg.tomas.breakFavor.ganados === 1 && jg.santi.breakContra.jugados === 1 && jg.santi.breakContra.ganados === 0, "F4-18. Punto de oro cuenta como break a favor/en contra", JSON.stringify([jg.tomas.breakFavor, jg.santi.breakContra]));
+        assert(jg.tomas.oro.jugados === 1 && jg.tomas.oro.ganados === 1 && jg.santi.oro.ganados === 0, "F4-19. Puntos de oro ganados y jugados", JSON.stringify([jg.tomas.oro, jg.santi.oro]));
+
+        // Pareja
+        const rp = E.calcular([s2, s3], {});
+        const pa = rp.parejas.find((x) => x.key === "bruno|santi");
+        assert(pa && pa.partidos === 2 && pa.victorias === 1 && pa.setsGanados === 1 && pa.gamesGanados === 7 && pa.gamesPerdidos === 0, "F4-20. Estadísticas por pareja (partidos juntos, victorias, sets, games)", JSON.stringify(pa && [pa.partidos, pa.victorias, pa.setsGanados, pa.gamesGanados]));
+        assert(pa.puntosGanados + rp.parejas.find((x) => x.key === "jero|tomas").puntosGanados === rp.acumulados.puntosTotales, "F4-21. Puntos de ambas parejas suman los puntos totales", rp.acumulados.puntosTotales + "");
+
+        // Filtros
+        assert(E.calcular([s1, s2, s3], { jugadorId: "jero" }).jugadores.length === 1 && E.calcular([s1, s2, s3], { jugadorId: "jero" }).jugadores[0].id === "jero", "F4-22. Filtro por jugador", "ok");
+        assert(E.calcular([s1, s2, s3], { estado: "completado" }).acumulados.partidos === 1 && E.calcular([s1, s2, s3], { estado: "finalizado_anticipadamente" }).acumulados.partidos === 1, "F4-23. Filtro por estado del partido", "ok");
+        const sFecha = mk({ cantidadSets: 3 }, "2026-12-10T10:00");
+        assert(E.calcular([s1, sFecha], { fechaDesde: "2026-12-05" }).acumulados.partidos === 1 && E.calcular([s1, sFecha], { fechaHasta: "2026-12-05" }).acumulados.partidos === 1 && E.calcular([s1, sFecha], {}).acumulados.partidos === 2, "F4-24. Filtro por fechas", "ok");
+        assert(E.calcular([s1, s2], { parejaKey: "bruno|santi" }).parejas.length === 1 && E.calcular([s1, s2], { parejaKey: "jero|santi" }).acumulados.partidos === 0, "F4-25. Filtro por pareja", "ok");
+        assert(E.calcular([Object.assign({}, s1, { enPapelera: true })], {}).acumulados.partidos === 0, "F4-26. Partidos en la papelera no entran", "ok");
+        assert(E.FORMULAS.length >= 10 && E.FORMULAS.every((f) => f.nombre && f.texto), "F4-27. Las fórmulas están documentadas", E.FORMULAS.length + " fórmulas");
+      })();
 
       const totalOk = resultados.filter((r) => r.ok).length;
       const totalFail = resultados.filter((r) => !r.ok).length;
