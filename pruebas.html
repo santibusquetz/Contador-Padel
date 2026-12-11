@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pruebas Automáticas — Motor de Pádel (Fase 3)</title>
+  <title>Pruebas Automáticas — Motor de Pádel (Fases 3 a 5)</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -58,13 +58,14 @@
   </style>
 </head>
 <body>
-  <h1>Pruebas Automáticas del Motor de Pádel (Fase 3)</h1>
+  <h1>Pruebas Automáticas del Motor de Pádel (Fases 3 a 5)</h1>
   <p style="color: var(--muted);">Se ejecutan automáticamente al abrir esta página.</p>
   <div id="resumen" class="resumen"></div>
   <div id="resultados"></div>
 
   <script src="motor.js"></script>
   <script src="estadisticas.js"></script>
+  <script src="exportar.js"></script>
   <script>
     (function () {
       const resultados = [];
@@ -642,6 +643,72 @@
         assert(E.calcular([Object.assign({}, s1, { enPapelera: true })], {}).acumulados.partidos === 0, "F4-26. Partidos en la papelera no entran", "ok");
         assert(E.FORMULAS.length >= 10 && E.FORMULAS.every((f) => f.nombre && f.texto), "F4-27. Las fórmulas están documentadas", E.FORMULAS.length + " fórmulas");
       })();
+
+      // ===== FASE 5: EXPORTAR E IMPORTAR =====
+      try {
+        const X = ExportarPadel;
+        const mk = (id, fecha) =>
+          MotorPadel.crearPartido({
+            id,
+            fechaHora: fecha,
+            jugadores: [
+              { id: "santi", nombre: "Santi" },
+              { id: "bruno", nombre: "Bruno" },
+              { id: "tomas", nombre: "Tomás" },
+              { id: "jero", nombre: "Jero" }
+            ],
+            parejas: [
+              { id: "pareja_A", nombre: "Santi / Bruno", jugadoresIds: ["santi", "bruno"] },
+              { id: "pareja_B", nombre: "Tomás / Jero", jugadoresIds: ["tomas", "jero"] }
+            ],
+            reglas: { cantidadSets: 3 }
+          });
+        const pt = (p, extra) => MotorPadel.registrarPunto(p, Object.assign({ ganadorPareja: "pareja_A" }, extra || {}));
+        const lista = [1, 2, 3, 4, 5, 6, 7].map((n) => pt(mk("p" + n, "2026-12-0" + n + "T10:00"), { jugadorId: "santi", tipoJugada: "winner" }));
+        lista[0] = MotorPadel.corregirPunto(lista[0], lista[0].puntosCalculados[0].eventoId, { tipoJugada: "error_forzado", jugadorId: "tomas" });
+
+        const textos = X.construirLotesJSON(lista, { porLote: 3 });
+        const lotes = textos.map((t) => JSON.parse(t));
+        assert(lotes.length === 3 && lotes.map((l) => l.partidos.length).join() === "3,3,1", "F5-1. Siete partidos se dividen en lotes de 3, 3 y 1", lotes.map((l) => l.partidos.length).join());
+        const est = lotes[0].estadisticas;
+        assert(est.partidosConsiderados === 7 && est.jugadores[0].cifras.efectividad.formula in est.formulas && est.jugadores[0].cobertura.den === 7 && lotes[1].estadisticas === null && Boolean(lotes[0].diccionarioCampos), "F5-2. JSON con estadísticas de toda la selección (en el lote 1), fórmula, cobertura y diccionario", JSON.stringify(est.cobertura));
+        assert(lotes[0].partidos[0].correcciones.length === 1 && lotes[0].partidos[0].correcciones[0].vigente === true && lotes[0].partidos[0].correcciones[0].original.tipoJugada === "winner", "F5-3. El JSON detalla las correcciones con el valor original", JSON.stringify(lotes[0].partidos[0].correcciones));
+
+        const limpio = X.planificarImportacion(textos, []);
+        assert(limpio.nuevos.length === 7 && limpio.errores.length === 0 && limpio.avisos.length === 0, "F5-4. Restaurar en un dispositivo vacío recupera los 7 partidos", JSON.stringify(limpio.errores));
+        const mismo = X.planificarImportacion(textos, lista);
+        assert(mismo.iguales.length === 7 && mismo.nuevos.length === 0 && X.resolverImportacion(mismo, lista, []).guardar.length === 0, "F5-5. Importar lo que ya está no duplica", "iguales=" + mismo.iguales.length);
+        assert(X.planificarImportacion([textos[0]], []).avisos.length === 1, "F5-6. Avisa si faltan lotes", X.planificarImportacion([textos[0]], []).avisos.join());
+        const viejo = X.planificarImportacion([textos[0]], [pt(lista[0])]);
+        const nuevoEnCopia = X.planificarImportacion(X.construirLotesJSON([pt(lista[1])], {}), [lista[1]]);
+        assert(viejo.localMasCompleto.length === 1 && nuevoEnCopia.actualizar.length === 1, "F5-7. Gana la versión con más historia; una copia vieja no pisa datos", "ok");
+        const conf = X.planificarImportacion(X.construirLotesJSON([pt(lista[1])], {}), [pt(lista[1])]);
+        assert(conf.conflictos.length === 1 && X.resolverImportacion(conf, [lista[1]], []).guardar.length === 0 && X.resolverImportacion(conf, [lista[1]], [], { reemplazarConflictos: true }).guardar.length === 1, "F5-8. Versiones distintas: se conserva la local salvo pedido explícito", "ok");
+        assert(X.planificarImportacion(["{roto", '{"hola":1}'], []).errores.length === 2, "F5-9. Rechaza textos que no son copias", "ok");
+        const malo = JSON.parse(textos[2]);
+        malo.partidos[0].parejas[0].nombre = "<img src=x onerror=alert(1)>";
+        const sano = X.planificarImportacion([JSON.stringify(malo)], []).nuevos[0];
+        assert(sano.parejas[0].nombre.indexOf("<") < 0, "F5-10. Neutraliza HTML en un archivo importado", "ok");
+        assert(X.planificarImportacion([MotorPadel.exportarPartidoJSON(lista[0])], []).nuevos.length === 1, "F5-11. Acepta el formato JSON anterior del motor", "ok");
+
+        assert(X.seleccionar(lista, { tipo: "fechas", desde: "2026-12-02", hasta: "2026-12-03" }).length === 2 && X.seleccionar(lista, { tipo: "partido", partidoId: "p4" }).length === 1 && X.seleccionar(lista, { tipo: "jugador", jugadorId: "jero" }).length === 7, "F5-12. Selección por fechas, partido y jugador", "ok");
+        const nocturno = mk("noche", new Date(2026, 11, 10, 23, 30).toISOString());
+        assert(X.seleccionar([nocturno], { tipo: "fechas", desde: "2026-12-10", hasta: "2026-12-10" }).length === 1, "F5-13. Un partido de las 23:30 cae en su día local", MotorPadel.fechaHoraLocal(nocturno.fechaHora));
+        const csv = X.csvPuntos([Object.assign({}, lista[1], { torneoONota: "=1+1;x" })]).split("\n");
+        assert(csv.length === 2 && csv[1].includes("\"'=1+1;x\"") && csv[1].includes("Santi"), "F5-14. CSV con nombres, separadores escapados y sin fórmulas", csv[1]);
+        assert(X.csvPartidos(lista).split("\n").length === 8 && X.csvEstadisticas(lista, { tipo: "todo" }).split("\n").length === 5, "F5-15. CSV por partido y por jugador", "ok");
+        assert(X.informeHTML(lista, { tipo: "todo" }).includes("Santi / Bruno") && X.informeHTML([], { tipo: "todo" }) === "", "F5-16. Informe imprimible", "ok");
+        const ahora = Date.parse("2026-12-20T12:00:00Z");
+        const copia = { ultimaCopia: "2026-12-01T12:00:00Z", firma: X.firmaDatos(lista), cadaDias: 7 };
+        assert(X.estadoRecordatorio({}, lista, ahora).mostrar && !X.estadoRecordatorio(copia, lista, ahora).mostrar && X.estadoRecordatorio(copia, lista.concat([nocturno]), ahora).mostrar && !X.estadoRecordatorio({ cadaDias: 0 }, lista, ahora).mostrar, "F5-17. Recordatorio: sin copia o con cambios viejos; no insiste sin cambios", "ok");
+
+        let tb = mk("tb", "2026-12-01T10:00");
+        for (let g = 0; g < 12; g++) for (let i = 0; i < 4; i++) tb = MotorPadel.registrarPunto(tb, { ganadorPareja: g % 2 ? "pareja_B" : "pareja_A" });
+        tb = MotorPadel.reanudarPartido(MotorPadel.finalizarPartido(tb, { estadoPartido: "interrumpido", motivo: "otro", ganadorPartido: null }));
+        assert(tb.gameEnCurso.esTieBreak === true, "F5-18. Reanudar en 6-6 antes del primer punto mantiene el tie-break", "esTieBreak=" + tb.gameEnCurso.esTieBreak);
+      } catch (err) {
+        assert(false, "Error inesperado en las pruebas de Fase 5", err && (err.stack || String(err)));
+      }
 
       const totalOk = resultados.filter((r) => r.ok).length;
       const totalFail = resultados.filter((r) => !r.ok).length;

@@ -1002,7 +1002,8 @@
               ptsGameA = ult ? ult.puntosGameDespues.A : 0;
               ptsGameB = ult ? ult.puntosGameDespues.B : 0;
             } else {
-              iniciarNuevoGame(false, false);
+              // Conserva el tipo de game que tocaba (p. ej. tie-break sin puntos todavía).
+              iniciarNuevoGame(gameEnCurso.esTieBreak, gameEnCurso.esSuperTieBreak);
             }
           }
           setEmpujadoPorCierrePartido = null;
@@ -1636,6 +1637,20 @@
     return res;
   }
 
+  // Fecha y hora en el huso del dispositivo ("AAAA-MM-DDTHH:MM").
+  // Los partidos se guardan en UTC: cortar el texto corre de día los partidos nocturnos.
+  function fechaHoraLocal(valor) {
+    const texto = String(valor || "");
+    if (!/(Z|[+-]\d{2}:?\d{2})$/.test(texto)) return texto.slice(0, 16);
+    const d = new Date(texto);
+    if (isNaN(d.getTime())) return texto.slice(0, 16);
+    const dos = (n) => String(n).padStart(2, "0");
+    return (
+      d.getFullYear() + "-" + dos(d.getMonth() + 1) + "-" + dos(d.getDate()) +
+      "T" + dos(d.getHours()) + ":" + dos(d.getMinutes())
+    );
+  }
+
   function filtrarPartidosHistorial(partidos, filtros) {
     const f = filtros || {};
     const texto = (f.jugador || "").trim().toLowerCase();
@@ -1657,7 +1672,7 @@
           if (!coincideJugador && !coincidePareja) return false;
         }
         if (fechaDesde || fechaHasta) {
-          const fechaStr = String(p.fechaHora || "").slice(0, 10);
+          const fechaStr = fechaHoraLocal(p.fechaHora).slice(0, 10);
           if (fechaDesde && fechaStr < fechaDesde) return false;
           if (fechaHasta && fechaStr > fechaHasta) return false;
         }
@@ -1775,6 +1790,7 @@
     actualizarReglasEnCurso,
     calcularResumenWinnersPorJugador,
     filtrarPartidosHistorial,
+    fechaHoraLocal,
     exportarPartidoJSON,
     importarPartidoJSON,
     exportarPuntosCSV

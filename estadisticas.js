@@ -240,6 +240,16 @@
     destino.rachaMaxPerdida = Math.max(destino.rachaMaxPerdida, origen.rachaMaxPerdida);
   }
 
+  // Fecha (AAAA-MM-DD) en el huso del dispositivo, no en UTC.
+  function fechaLocal(valor) {
+    const texto = String(valor || "");
+    if (!/(Z|[+-]\d{2}:?\d{2})$/.test(texto)) return texto.slice(0, 10);
+    const d = new Date(texto);
+    if (isNaN(d.getTime())) return texto.slice(0, 10);
+    const dos = (n) => String(n).padStart(2, "0");
+    return d.getFullYear() + "-" + dos(d.getMonth() + 1) + "-" + dos(d.getDate());
+  }
+
   function filtrarPartidos(partidos, filtros) {
     const f = filtros || {};
     return (partidos || []).filter((p) => {
@@ -251,7 +261,7 @@
         if (!hay) return false;
       }
       if (f.fechaDesde || f.fechaHasta) {
-        const fecha = String(p.fechaHora || "").slice(0, 10);
+        const fecha = fechaLocal(p.fechaHora);
         if (f.fechaDesde && fecha < f.fechaDesde) return false;
         if (f.fechaHasta && fecha > f.fechaHasta) return false;
       }

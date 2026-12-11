@@ -23,12 +23,21 @@
     <button type="button" class="nav-btn" data-pantalla="historial">Historial</button>
     <button type="button" class="nav-btn" data-pantalla="papelera">Papelera</button>
     <button type="button" class="nav-btn" data-pantalla="estadisticas">Jugadores y estadísticas</button>
+    <button type="button" class="nav-btn" data-pantalla="exportar">Copias y exportar</button>
     <button type="button" class="nav-btn" data-pantalla="configuracion">Configuración</button>
   </nav>
 
   <main class="contenedor">
     <!-- PANTALLA INICIO -->
     <section id="pantalla-inicio" class="pantalla">
+      <div id="avisoCopia" class="cartel-decision" style="display:none;" role="status">
+        <p id="textoAvisoCopia" style="margin-top:0; font-weight:700;"></p>
+        <div class="controles-secundarios" style="margin-bottom:0;">
+          <button type="button" id="btnCopiaAhora" class="btn btn-primario">Hacer copia ahora</button>
+          <button type="button" id="btnCopiaDespues" class="btn">Recordarme mañana</button>
+        </div>
+      </div>
+
       <div class="tarjeta">
         <h2>¡Hola! Contá puntos sin vueltas</h2>
         <p class="muted">
@@ -487,6 +496,103 @@
       </div>
     </section>
 
+    <!-- PANTALLA COPIAS Y EXPORTAR -->
+    <section id="pantalla-exportar" class="pantalla" style="display:none;">
+      <div class="tarjeta">
+        <h2>Exportar</h2>
+        <p class="muted">El JSON sirve como copia de seguridad y se puede volver a importar. El CSV es para planillas y no restaura nada.</p>
+        <div class="fila-grid">
+          <div class="campo">
+            <label for="expAlcanceSelect">Qué exportar</label>
+            <select id="expAlcanceSelect">
+              <option value="todo">Todo</option>
+              <option value="partido">Un partido</option>
+              <option value="jugador">Un jugador</option>
+              <option value="fechas">Un rango de fechas</option>
+            </select>
+          </div>
+          <div class="campo" id="expCampoPartido">
+            <label for="expPartidoSelect">Partido</label>
+            <select id="expPartidoSelect"></select>
+          </div>
+          <div class="campo" id="expCampoJugador">
+            <label for="expJugadorSelect">Jugador</label>
+            <select id="expJugadorSelect"></select>
+          </div>
+          <div class="campo" id="expCampoDesde">
+            <label for="expDesde">Desde</label>
+            <input type="date" id="expDesde" />
+          </div>
+          <div class="campo" id="expCampoHasta">
+            <label for="expHasta">Hasta</label>
+            <input type="date" id="expHasta" />
+          </div>
+          <div class="campo">
+            <label for="expCsvSelect">Contenido del CSV</label>
+            <select id="expCsvSelect">
+              <option value="puntos">Punto por punto</option>
+              <option value="partidos">Un renglón por partido</option>
+              <option value="estadisticas">Estadísticas por jugador</option>
+            </select>
+          </div>
+        </div>
+        <label class="casilla"><input type="checkbox" id="expLotesCheck" checked /> Dividir en lotes de 3 partidos</label>
+        <p id="expConteo" class="muted"></p>
+        <div class="controles-secundarios">
+          <button type="button" id="btnExpJSON" class="btn btn-primario">Generar JSON</button>
+          <button type="button" id="btnExpCSV" class="btn">Generar CSV</button>
+          <button type="button" id="btnExpInforme" class="btn">Ver informe (PDF)</button>
+        </div>
+        <div id="expResultados"></div>
+        <div id="expManual" class="campo" style="display:none;">
+          <label for="expManualTexto">Copiá a mano: mantené apretado → Seleccionar todo → Copiar</label>
+          <textarea id="expManualTexto" rows="5" readonly></textarea>
+        </div>
+      </div>
+
+      <div id="informeBox" class="tarjeta" style="display:none;">
+        <div class="controles-secundarios">
+          <button type="button" id="btnImprimir" class="btn btn-primario">Imprimir / Guardar como PDF</button>
+        </div>
+        <p class="muted">En el diálogo de impresión elegí “Guardar como PDF”.</p>
+        <div id="informeVista" class="informe"></div>
+      </div>
+
+      <div class="tarjeta">
+        <h2>Importar una copia</h2>
+        <p class="muted">Elegí uno o varios archivos JSON (todos los lotes juntos) o pegá el texto de a un lote. Antes de guardar vas a ver qué cambia.</p>
+        <div class="campo">
+          <label for="impArchivo">Archivos JSON</label>
+          <input type="file" id="impArchivo" multiple accept=".json,.txt,application/json,text/plain" />
+        </div>
+        <div class="campo">
+          <label for="impTexto">O pegá el texto copiado</label>
+          <textarea id="impTexto" rows="4"></textarea>
+        </div>
+        <div class="controles-secundarios">
+          <button type="button" id="btnImpAgregarTexto" class="btn">Agregar texto pegado</button>
+          <button type="button" id="btnImpVaciar" class="btn" style="display:none;">Cancelar importación</button>
+        </div>
+        <div id="impVista"></div>
+        <label class="casilla" id="impCampoConflictos" style="display:none;"><input type="checkbox" id="impReemplazarCheck" /> Reemplazar los distintos con la versión de la copia</label>
+        <button type="button" id="btnImpConfirmar" class="btn btn-primario" style="display:none;">Importar</button>
+      </div>
+
+      <div class="tarjeta">
+        <h3>Recordatorio de copia</h3>
+        <div class="campo">
+          <label for="copiaCadaSelect">Avisarme si hay cambios sin copiar</label>
+          <select id="copiaCadaSelect">
+            <option value="7">Cada 7 días</option>
+            <option value="14">Cada 14 días</option>
+            <option value="30">Cada 30 días</option>
+            <option value="0">Nunca</option>
+          </select>
+        </div>
+        <p id="textoUltimaCopia" class="muted"></p>
+      </div>
+    </section>
+
     <!-- PANTALLA CONFIGURACIÓN -->
     <section id="pantalla-configuracion" class="pantalla" style="display:none;">
       <div class="tarjeta">
@@ -507,7 +613,7 @@
           </select>
         </div>
         <div class="controles-secundarios">
-          <button type="button" id="btnReiniciarDatosPrueba" class="btn btn-peligro">Reiniciar datos de prueba</button>
+          <button type="button" id="btnReiniciarDatosPrueba" class="btn btn-peligro">Borrar todos los datos</button>
         </div>
         <div id="infoAlmacenamientoConfig" class="banner-aviso"></div>
       </div>
@@ -710,8 +816,13 @@
     </div>
   </div>
 
+  <!-- Contenido que sale al imprimir el informe -->
+  <div id="areaImpresion" class="informe"></div>
+
   <script src="motor.js"></script>
   <script src="estadisticas.js"></script>
+  <script src="exportar.js"></script>
+  <script src="exportar-ui.js"></script>
   <script>
     (function () {
       "use strict";
@@ -722,7 +833,6 @@
       const LS_RESPALDO_PARTIDOS = "contador_padel_respaldo_partidos_v1";
       const LS_JUGADORES = "contador_padel_jugadores_v1";
       const LS_PREFS = "contador_padel_prefs_v1";
-      const DEV_RESET_TAG = "contador_padel_dev_clean_v2";
 
       const JUGADORES_BASE_INICIALES = [
         { id: "jug_santi", nombre: "Santi" },
@@ -887,22 +997,25 @@
         });
       }
 
-      async function limpiarDatosDePruebaCompletos() {
+      async function borrarTodosLosDatos() {
         partidosCache = [];
         partidoActivoId = null;
         jugadoresCatalogo = JSON.parse(JSON.stringify(JUGADORES_BASE_INICIALES));
         try {
           localStorage.removeItem(LS_RESPALDO_PARTIDOS);
           localStorage.setItem(LS_JUGADORES, JSON.stringify(jugadoresCatalogo));
-          localStorage.setItem(DEV_RESET_TAG, "1");
         } catch (_) {}
         await limpiarIndexedDBPartidos();
       }
 
       function guardarRespaldoLocalStorage(lista) {
         try {
-          localStorage.setItem(LS_RESPALDO_PARTIDOS, JSON.stringify(lista));
-        } catch (_) {}
+          // Solo los datos originales (unas 6 veces menos): lo demás se recalcula al abrir.
+          localStorage.setItem(LS_RESPALDO_PARTIDOS, JSON.stringify(lista.map(ExportarPadel.datosFuente)));
+          return true;
+        } catch (_) {
+          return false;
+        }
       }
 
       function leerRespaldoLocalStorage() {
@@ -924,7 +1037,8 @@
         } else {
           partidosCache.unshift(repro);
         }
-        guardarRespaldoLocalStorage(partidosCache);
+        const hayRespaldo = guardarRespaldoLocalStorage(partidosCache);
+        const textoRespaldo = hayRespaldo ? "Respaldo local ✓" : "⚠ No se pudo guardar";
 
         const elEstado = document.getElementById("estadoGuardado");
         if (dbInstance) {
@@ -937,16 +1051,16 @@
                 resolve(true);
               };
               tx.onerror = () => {
-                if (elEstado) elEstado.textContent = "Respaldo local ✓";
+                if (elEstado) elEstado.textContent = textoRespaldo;
                 resolve(false);
               };
             } catch (_) {
-              if (elEstado) elEstado.textContent = "Respaldo local ✓";
+              if (elEstado) elEstado.textContent = textoRespaldo;
               resolve(false);
             }
           });
         } else if (elEstado) {
-          elEstado.textContent = "Respaldo local ✓";
+          elEstado.textContent = textoRespaldo;
         }
         return repro;
       }
@@ -970,16 +1084,6 @@
 
       async function cargarPartidosIniciales() {
         await abrirIndexedDB();
-        let yaLimpio = false;
-        try {
-          yaLimpio = localStorage.getItem(DEV_RESET_TAG) === "1";
-        } catch (_) {}
-
-        if (!yaLimpio) {
-          await limpiarDatosDePruebaCompletos();
-          return;
-        }
-
         let desdeIDB = [];
         if (dbInstance) {
           desdeIDB = await new Promise((resolve) => {
@@ -1071,6 +1175,11 @@
           renderizarEstadisticas();
           renderizarCatalogoJugadores();
           renderizarVistaPreviaWinners();
+        }
+        if (nombrePantalla === "exportar") ExportarUI.mostrar();
+        if (nombrePantalla === "inicio") {
+          renderizarInicio();
+          ExportarUI.actualizarRecordatorio();
         }
         if (nombrePantalla === "vivo") {
           renderizarPartidoVivo();
@@ -1774,7 +1883,7 @@
 
         cont.innerHTML = filtrados
           .map((p) => {
-            const fechaCortada = String(p.fechaHora || "").replace("T", " ").slice(0, 16);
+            const fechaCortada = MotorPadel.fechaHoraLocal(p.fechaHora).replace("T", " ");
             const jugNombres = (p.jugadores || []).map((j) => j.nombre).join(", ");
             const resultadoSets =
               p.sets.map((s) => s.gamesA + "-" + s.gamesB).join(", ") ||
@@ -1824,6 +1933,9 @@
               '<button type="button" class="btn btn-primario" data-hist-abrir="' +
               p.id +
               '">Abrir detalle</button>' +
+              '<button type="button" class="btn" data-hist-exportar="' +
+              p.id +
+              '">Exportar</button>' +
               (p.estado === "interrumpido"
                 ? '<button type="button" class="btn btn-advertencia" data-hist-reanudar="' +
                   p.id +
@@ -1844,6 +1956,12 @@
             mostrarPantalla("vivo");
             document.getElementById("panelPuntoAPunto").style.display = "block";
             renderizarSelectoresPuntoAPunto();
+          });
+        });
+
+        cont.querySelectorAll("[data-hist-exportar]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            ExportarUI.abrir({ tipo: "partido", partidoId: btn.getAttribute("data-hist-exportar") });
           });
         });
 
@@ -1986,10 +2104,20 @@
               '<button type="button" class="btn btn-primario" data-guardar-jug-nombre="' +
               j.id +
               '">Guardar nombre</button>' +
+              '<button type="button" class="btn" data-exportar-jug="' +
+              j.id +
+              '">Exportar sus partidos</button>' +
               "</div>" +
               "</div>"
           )
           .join("");
+
+        cont.querySelectorAll("[data-exportar-jug]").forEach((btn) => {
+          const jid = btn.getAttribute("data-exportar-jug");
+          // Sin partidos no hay nada que exportar.
+          btn.disabled = !partidosCache.some((p) => !p.enPapelera && p.jugadores.some((x) => x.id === jid));
+          btn.addEventListener("click", () => ExportarUI.abrir({ tipo: "jugador", jugadorId: jid }));
+        });
 
         cont.querySelectorAll("[data-guardar-jug-nombre]").forEach((btn) => {
           btn.addEventListener("click", async () => {
@@ -2723,10 +2851,11 @@
 
         document.getElementById("btnReiniciarDatosPrueba").addEventListener("click", () => {
           pedirConfirmacion(
-            "Reiniciar datos de prueba",
-            "Se borrarán los partidos de prueba y el catálogo volverá a los 4 jugadores iniciales con su ID permanente único. ¿Continuar?",
+            "Borrar todos los datos",
+            "Se borrarán TODOS los partidos (también los reales) y el catálogo volverá a los 4 jugadores iniciales. No se puede deshacer: exportá una copia antes. ¿Continuar?",
             async () => {
-              await limpiarDatosDePruebaCompletos();
+              await borrarTodosLosDatos();
+              ExportarUI.olvidarCopia();
               cargarCatalogoJugadores();
               renderizarControlesJugadoresGuardados();
               renderizarCatalogoJugadores();
@@ -2760,6 +2889,21 @@
 
         sincronizarSelectorSacador();
         vincularEventos();
+        ExportarUI.iniciar({
+          partidos: () => partidosCache,
+          catalogo: () => jugadoresCatalogo,
+          guardarPartido: guardarPartidoEnPersistencia,
+          guardarCatalogo: (lista) => {
+            jugadoresCatalogo = lista;
+            guardarCatalogoJugadores();
+          },
+          mostrarPantalla,
+          refrescar: () => {
+            renderizarControlesJugadoresGuardados();
+            renderizarPartidoVivo();
+            renderizarInicio();
+          }
+        });
 
         await cargarPartidosIniciales();
         cargarCatalogoJugadores();
@@ -2768,6 +2912,7 @@
 
         renderizarInicio();
         renderizarPartidoVivo();
+        ExportarUI.actualizarRecordatorio();
         verificarPartidoSinTerminarAlAbrir();
       }
 
