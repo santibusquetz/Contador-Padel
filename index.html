@@ -6,11 +6,19 @@
   <meta name="theme-color" content="#0f766e" />
   <title>Contador de Pádel</title>
   <link rel="stylesheet" href="estilos.css" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="iconos/icono-192.png" />
+  <link rel="apple-touch-icon" href="iconos/icono-apple-180.png" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Pádel" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 </head>
 <body>
   <header class="app-header">
     <div class="brand-title">🎾 Contador de Pádel</div>
     <div class="header-actions">
+      <span id="estadoConexion" class="pastilla-offline" hidden>Sin internet</span>
       <span id="estadoGuardado" class="muted">Listo</span>
       <button id="btnTema" type="button" class="nav-btn" aria-label="Cambiar tema">🌓 Tema</button>
     </div>
@@ -620,6 +628,29 @@
         </div>
         <div id="infoAlmacenamientoConfig" class="banner-aviso"></div>
       </div>
+
+      <div class="tarjeta">
+        <h2>Instalación y uso sin internet</h2>
+        <div class="est-fila"><span>Conexión ahora</span><span id="pwaConexion">—</span></div>
+        <div class="est-fila"><span>¿Funciona sin internet?</span><span id="pwaEstadoOffline">Verificando…</span></div>
+        <div class="est-fila"><span>Versión instalada</span><span id="pwaVersion">—</span></div>
+        <div id="pwaInstalacionInfo" class="banner-aviso" style="margin-top:10px;"></div>
+        <div class="controles-secundarios">
+          <button type="button" id="btnPwaInstalar" class="btn btn-primario" hidden>Instalar en este celular</button>
+          <button type="button" id="btnPwaBuscar" class="btn">Buscar versión nueva</button>
+        </div>
+        <p id="pwaResultadoBusqueda" class="muted" aria-live="polite"></p>
+        <details>
+          <summary><strong>Cómo probar el modo sin internet</strong></summary>
+          <ol class="muted">
+            <li>Abrí la app con internet y esperá unos segundos. Arriba tiene que decir «Sí» en «¿Funciona sin internet?».</li>
+            <li>Activá el modo avión (y apagá el wifi si queda prendido).</li>
+            <li>Cerrá la app del todo y volvela a abrir: tiene que cargar igual.</li>
+            <li>Cargá un partido y contá algunos puntos. Tiene que guardarse sin problema.</li>
+            <li>Desactivá el modo avión: los partidos siguen ahí.</li>
+          </ol>
+        </details>
+      </div>
     </section>
   </main>
 
@@ -826,6 +857,7 @@
   <script src="estadisticas.js"></script>
   <script src="exportar.js"></script>
   <script src="exportar-ui.js"></script>
+  <script src="pwa.js"></script>
   <script>
     (function () {
       "use strict";

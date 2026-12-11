@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pruebas Automáticas — Motor de Pádel (Fases 3 a 5)</title>
+  <title>Pruebas Automáticas — Motor de Pádel (Fases 3 a 6)</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -815,6 +815,69 @@
             "</div></div>"
         )
         .join("");
+    })();
+  </script>
+  <h2 style="margin-top:28px;">Fase 6 — Uso sin internet e instalación</h2>
+  <div id="resumenF6" class="resumen"></div>
+  <div id="resultadosF6"></div>
+  <script>
+    (async function () {
+      const filas = [];
+      const add = (ok, nombre, detalle) => filas.push({ ok, nombre, detalle: detalle || (ok ? "OK" : "Falló") });
+      const salida = document.getElementById("resultadosF6");
+      const resumen = document.getElementById("resumenF6");
+
+      if (!/^https?:$/.test(location.protocol)) {
+        resumen.innerHTML = '<span class="badge" style="background:#b45309;">No verificado</span>';
+        salida.innerHTML = '<div class="test-item"><strong>Estas pruebas necesitan abrirse desde el link publicado (GitHub Pages).</strong><div class="detalle">Estás abriendo la página como archivo del dispositivo, y así el navegador no deja leer los otros archivos. No es un error de la app: abrí pruebas.html desde su link https://… y se ejecutan solas.</div></div>';
+        return;
+      }
+
+      async function traer(url) {
+        const r = await fetch(url, { cache: "no-store" });
+        if (!r.ok) throw new Error(url + " → " + r.status);
+        return r;
+      }
+
+      try {
+        const mf = await (await traer("manifest.webmanifest")).json();
+        add(Boolean(mf.name && mf.short_name), "F6-1. El manifiesto tiene nombre y nombre corto", mf.name + " / " + mf.short_name);
+        add(mf.display === "standalone", "F6-2. Se abre como app (standalone)", String(mf.display));
+        add(mf.start_url === "./index.html" && mf.scope === "./", "F6-3. Dirección de inicio y alcance relativos (sirven en GitHub Pages)", mf.start_url + " | " + mf.scope);
+        const tam = (mf.icons || []).map((i) => i.sizes + ":" + i.purpose);
+        add(tam.includes("192x192:any") && tam.includes("512x512:any") && tam.includes("512x512:maskable"), "F6-4. Íconos 192, 512 y 512 adaptable declarados", tam.join(", "));
+        let faltan = [];
+        for (const ic of mf.icons || []) { try { await traer(ic.src); } catch (e) { faltan.push(ic.src); } }
+        add(faltan.length === 0, "F6-5. Todos los íconos del manifiesto existen", faltan.length ? "Faltan: " + faltan.join(", ") : "OK");
+
+        const swTxt = await (await traer("sw.js")).text();
+        const m = swTxt.match(/const ARCHIVOS = \[([\s\S]*?)\];/);
+        const lista = m ? Array.from(m[1].matchAll(/"([^"]+)"/g)).map((x) => x[1]) : [];
+        add(lista.length > 0, "F6-6. sw.js tiene la lista de archivos a guardar", lista.length + " entradas");
+        const ver = swTxt.match(/const VERSION = "([^"]+)"/);
+        add(Boolean(ver), "F6-7. sw.js tiene número de versión", ver ? ver[1] : "no encontrado");
+        let noExisten = [];
+        for (const u of lista) { try { await traer(u); } catch (e) { noExisten.push(u); } }
+        add(noExisten.length === 0, "F6-8. Todos los archivos de la lista existen en el sitio", noExisten.length ? "No existen: " + noExisten.join(", ") : "OK");
+
+        const html = await (await traer("index.html")).text();
+        const doc = new DOMParser().parseFromString(html, "text/html");
+        const usados = [
+          ...Array.from(doc.querySelectorAll("script[src]")).map((e) => e.getAttribute("src")),
+          ...Array.from(doc.querySelectorAll('link[rel="stylesheet"],link[rel="manifest"],link[rel="icon"],link[rel="apple-touch-icon"]')).map((e) => e.getAttribute("href"))
+        ];
+        const sinGuardar = usados.filter((u) => !lista.includes(u));
+        add(sinGuardar.length === 0, "F6-9. Todo lo que carga index.html está en la lista de uso sin internet", sinGuardar.length ? "Falta agregar a sw.js: " + sinGuardar.join(", ") : usados.join(", "));
+        add(lista.includes("./") && lista.includes("index.html"), "F6-10. La página principal está en la lista", "ok");
+        add(/skipWaiting\(\)/.test(swTxt) && /SALTAR_ESPERA/.test(swTxt) && !/install[\s\S]{0,400}self\.skipWaiting/.test(swTxt.split("addEventListener(\"activate\"")[0]), "F6-11. La versión nueva solo se activa cuando la persona toca «Actualizar»", "skipWaiting solo ante el mensaje SALTAR_ESPERA");
+        add(!/indexedDB|localStorage/.test(swTxt.replace(/\/\*[\s\S]*?\*\//, "")), "F6-12. El service worker no toca los partidos guardados", "sin referencias a IndexedDB ni localStorage");
+      } catch (err) {
+        add(false, "Error inesperado en las pruebas de la Fase 6", err && (err.stack || String(err)));
+      }
+
+      const ok = filas.filter((f) => f.ok).length, mal = filas.length - ok;
+      resumen.innerHTML = '<span class="badge badge-ok">Pasaron: ' + ok + '</span><span class="badge badge-fail">Fallaron: ' + mal + '</span><span class="badge" style="background:#334155;">Total: ' + filas.length + '</span>';
+      salida.innerHTML = filas.map((r) => '<div class="test-item ' + (r.ok ? "pass" : "fail") + '"><strong>' + (r.ok ? "✔ " : "✖ ") + r.nombre + '</strong><div class="detalle">' + r.detalle + "</div></div>").join("");
     })();
   </script>
 </body>
