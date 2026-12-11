@@ -46,6 +46,15 @@
     "partidos[].eventos": "Fuente de verdad: puntos, cierres, correcciones, cambios de saque, decisiones, reanudaciones, deshacer y rehacer.",
     "partidos[].resumen": "Calculado a partir de los eventos: estado, ganador, sets y cantidad de puntos. No se lee al importar.",
     "partidos[].puntos": "Calculado: puntos vigentes en orden. marcadorDespues dice Game/Set/Partido cuando el punto cierra. No se lee al importar.",
+    "partidos[].puntos[].numero / set / game": "Orden del punto en el partido y set y game al que pertenece.",
+    "partidos[].puntos[].tieBreak / superTieBreak": "Si el punto se jugó en tie-break o súper tie-break.",
+    "partidos[].puntos[].marcadorAntes / marcadorDespues": "Marcador del game, siempre en orden pareja A - pareja B.",
+    "partidos[].puntos[].ganadorPareja": "Pareja que ganó el punto.",
+    "partidos[].puntos[].jugadorId": "Jugador del winner o del error. null = sin detalle.",
+    "partidos[].puntos[].tipoJugada / variante": "winner, error_no_forzado, error_forzado, otro o null; variante por_tres o por_cuatro solo en winners.",
+    "partidos[].puntos[].sacadorId / parejaSacadora": "Quién sacaba. La otra pareja restaba.",
+    "partidos[].puntos[].ganadorEstaba": "Si la pareja que ganó el punto estaba al saque o al resto.",
+    "partidos[].puntos[].cambioDeLadoDespues": "En tie-break, si tocaba cambiar de lado después del punto.",
     "partidos[].puntos[].break / oro / decisivo / corregido": "Marcas del punto.",
     "partidos[].correcciones": "Cada corrección: valor original, valor nuevo y si sigue vigente (false si se deshizo o la reemplazó otra). No se lee al importar.",
     estadisticas: "Calculadas sobre TODA la selección. En exportaciones por lotes van solo en el lote 1. No se leen al importar.",
@@ -153,7 +162,7 @@
           conteos,
           cifras: {
             pctVictorias: cifra(d.pctVictorias, "Victorias y derrotas"),
-            pctPuntos: cifra(d.pctPuntos, "Puntos, games y sets"),
+            pctPuntos: cifra(d.pctPuntos, "% de puntos ganados"),
             relacionWinnersErrores: cifra(d.relacionWinnersErrores, "Relación winners/errores"),
             efectividad: cifra(d.efectividad, "Efectividad"),
             alSaque: cifra(d.saquePropio, "Puntos ganados al saque (jugador)"),
@@ -177,8 +186,8 @@
           conteos,
           cifras: {
             pctVictorias: cifra(d.pctVictorias, "Victorias y derrotas"),
-            pctPuntos: cifra(d.pctPuntos, "Puntos, games y sets"),
-            alSaque: cifra(d.saque, "Puntos ganados al saque (jugador)"),
+            pctPuntos: cifra(d.pctPuntos, "% de puntos ganados"),
+            alSaque: cifra(d.saque, "Efectividad al saque (pareja)"),
             alResto: cifra(d.resto, "Puntos ganados al resto")
           }
         };
@@ -249,6 +258,9 @@
       tipoJugada: x.tipoJugada,
       variante: x.variante,
       sacadorId: x.sacadorId,
+      parejaSacadora: x.parejaSacadora,
+      ganadorEstaba: x.esSaque ? "al saque" : "al resto",
+      cambioDeLadoDespues: Boolean(x.cambioDeLadoDespues),
       break: x.marcas.break,
       oro: x.marcas.oro,
       decisivo: x.marcas.decisivo,
@@ -310,7 +322,7 @@
     const filas = [
       COLUMNAS_COMUNES.concat([
         "numero_punto", "set", "game", "tie_break", "super_tie_break", "marcador_antes", "marcador_despues",
-        "ganador_punto", "jugador", "tipo_jugada", "variante", "sacador", "break", "oro", "decisivo", "corregido"
+        "ganador_punto", "jugador", "tipo_jugada", "variante", "sacador", "pareja_sacadora", "ganador_estaba", "break", "oro", "decisivo", "corregido"
       ])
     ];
     partidos.forEach((partido) => {
@@ -320,7 +332,8 @@
           datosComunes(p).concat([
             x.numero, x.set, x.game, siNo(x.esTieBreak), siNo(x.esSuperTieBreak), x.marcadorAntes, x.marcadorDespues,
             nombrePareja(p, x.ganadorPareja), nombreJugador(p, x.jugadorId), x.tipoJugada, x.variante,
-            nombreJugador(p, x.sacadorId), siNo(x.marcas.break), siNo(x.marcas.oro), siNo(x.marcas.decisivo),
+            nombreJugador(p, x.sacadorId), nombrePareja(p, x.parejaSacadora), x.esSaque ? "al saque" : "al resto",
+            siNo(x.marcas.break), siNo(x.marcas.oro), siNo(x.marcas.decisivo),
             siNo(x.marcas.corregido)
           ])
         );
@@ -355,23 +368,44 @@
     return aCSV(filas);
   }
 
+  const COLUMNAS_COMPARTIDAS = [
+    "partidos", "victorias", "derrotas", "sin_ganador", "no_cuentan", "sets_ganados", "sets_perdidos",
+    "games_ganados", "games_perdidos", "puntos_ganados", "puntos_perdidos", "saque_pareja_ganados",
+    "saque_pareja_jugados", "resto_ganados", "resto_jugados", "break_favor_convertidos", "break_favor_jugados",
+    "break_contra_salvados", "break_contra_jugados", "oro_ganados", "oro_jugados", "decisivos_ganados",
+    "decisivos_jugados", "racha_max_ganada", "racha_max_perdida"
+  ];
+
+  const datosCompartidos = (x) => [
+    x.partidos, x.victorias, x.derrotas, x.sinGanador, x.noCuentan, x.setsGanados, x.setsPerdidos,
+    x.gamesGanados, x.gamesPerdidos, x.puntosGanados, x.puntosPerdidos, x.saquePareja.ganados,
+    x.saquePareja.jugados, x.restoPareja.ganados, x.restoPareja.jugados, x.breakFavor.ganados, x.breakFavor.jugados,
+    x.breakContra.ganados, x.breakContra.jugados, x.oro.ganados, x.oro.jugados, x.decisivos.ganados,
+    x.decisivos.jugados, x.rachaMaxGanada, x.rachaMaxPerdida
+  ];
+
+  // Decimal con coma para Excel en español.
+  const conComa = (v) => (v === null ? "sin datos" : String(v).replace(".", ","));
+
   function csvEstadisticas(partidos, alcance) {
     const r = calcularEstadisticas(partidos.map((p) => M.reproducirPartido(p)), alcance);
-    const filas = [[
-      "jugador", "partidos", "victorias", "derrotas", "sets_ganados", "sets_perdidos", "games_ganados",
-      "games_perdidos", "puntos_ganados", "puntos_perdidos", "winners", "por_tres", "por_cuatro",
-      "errores_no_forzados", "errores_forzados", "puntos_clasificados", "puntos_totales",
-      "saque_ganados", "saque_jugados", "resto_ganados", "resto_jugados"
-    ]];
+    const filas = [["jugador"].concat(COLUMNAS_COMPARTIDAS, [
+      "saque_propio_ganados", "saque_propio_jugados", "winners", "por_tres", "por_cuatro", "errores_no_forzados",
+      "errores_forzados", "relacion_winners_errores", "puntos_clasificados", "puntos_totales"
+    ])];
     r.jugadores.forEach((j) => {
-      filas.push([
-        j.nombre, j.partidos, j.victorias, j.derrotas, j.setsGanados, j.setsPerdidos, j.gamesGanados,
-        j.gamesPerdidos, j.puntosGanados, j.puntosPerdidos, j.winners, j.porTres, j.porCuatro,
-        j.erroresNoForzados, j.erroresForzados, j.clasificadosPartido, j.puntosPartido,
-        j.saquePropio.ganados, j.saquePropio.jugados, j.restoPareja.ganados, j.restoPareja.jugados
-      ]);
+      filas.push([j.nombre].concat(datosCompartidos(j), [
+        j.saquePropio.ganados, j.saquePropio.jugados, j.winners, j.porTres, j.porCuatro, j.erroresNoForzados,
+        j.erroresForzados, conComa(E.derivadosJugador(j).relacionWinnersErrores.valor), j.clasificadosPartido,
+        j.puntosPartido
+      ]));
     });
     return aCSV(filas);
+  }
+
+  function csvParejas(partidos, alcance) {
+    const r = calcularEstadisticas(partidos.map((p) => M.reproducirPartido(p)), alcance);
+    return aCSV([["pareja"].concat(COLUMNAS_COMPARTIDAS)].concat(r.parejas.map((x) => [x.nombre].concat(datosCompartidos(x)))));
   }
 
   // ---------- Importar ----------
@@ -566,7 +600,70 @@
     return f.slice(8, 10) + "/" + f.slice(5, 7) + "/" + f.slice(0, 4) + " " + f.slice(11, 16);
   };
 
-  function informeHTML(partidos, alcance, titulo) {
+  const TIPOS_JUGADA = { winner: "Winner", error_no_forzado: "Error no forzado", error_forzado: "Error forzado", otro: "Otro" };
+
+  function textoJugada(p, x) {
+    if (!x.tipoJugada) return "Sin detalle";
+    let t = TIPOS_JUGADA[x.tipoJugada] || x.tipoJugada;
+    if (x.variante === "por_tres") t += " por tres";
+    if (x.variante === "por_cuatro") t += " por cuatro";
+    return x.jugadorId ? t + " de " + nombreJugador(p, x.jugadorId) : t;
+  }
+
+  // Partido -> set -> game -> punto. Solo lo que realmente se registró.
+  function desarrolloHTML(p) {
+    const sets = new Map((p.sets || []).map((s) => [s.numero, s]));
+    if (p.setEnCurso && !sets.has(p.setEnCurso.numero)) sets.set(p.setEnCurso.numero, p.setEnCurso);
+    const numeros = new Set(sets.keys());
+    p.puntosCalculados.forEach((x) => numeros.add(x.set));
+    let h = "<h3>" + esc(fechaLegible(p.fechaHora) + " · " + nombrePareja(p, "pareja_A") + " vs " + nombrePareja(p, "pareja_B") +
+      (p.torneoONota ? " · " + p.torneoONota : "")) + "</h3>";
+    h += "<p>Resultado: " + esc(textoSets(p) || "sin games") + " · " + esc(nombreEstado(p.estado)) + " · Ganador: " +
+      esc(nombrePareja(p, p.ganador) || "sin ganador") +
+      (p.observacionesCierre ? " · Observaciones: " + esc(p.observacionesCierre) : "") + "</p>";
+
+    Array.from(numeros).sort((a, b) => a - b).forEach((n) => {
+      const s = sets.get(n);
+      const puntos = p.puntosCalculados.filter((x) => x.set === n);
+      if (!puntos.length && !(s && (s.cierreManual || s.gamesA || s.gamesB))) return;
+      h += "<h4>Set " + n + (s ? " (" + s.gamesA + "-" + s.gamesB + ")" : "") +
+        (s && s.cierreManual ? " · Cierre manual" + (s.motivoCierre && s.motivoCierre !== "cierre_manual" ? ": " + esc(s.motivoCierre) : "") +
+          " · Ganador: " + esc(nombrePareja(p, s.ganador) || "sin ganador") : "") + "</h4>";
+      const games = new Map();
+      puntos.forEach((x) => {
+        if (!games.has(x.game)) games.set(x.game, []);
+        games.get(x.game).push(x);
+      });
+      let a = 0;
+      let b = 0;
+      games.forEach((lista, g) => {
+        const primero = lista[0];
+        const ultimo = lista[lista.length - 1];
+        const tipo = primero.esSuperTieBreak ? "Súper tie-break" : primero.esTieBreak ? "Tie-break" : "Game " + g;
+        h += "<p><strong>" + tipo + " — " + (primero.esTieBreak || primero.esSuperTieBreak ? "Empieza sacando: " : "Saca: ") +
+          esc(nombreJugador(p, primero.sacadorId)) + "</strong></p>";
+        h += tabla(["#", "Marcador (A-B)", "Ganó", "Jugada", "Sacaba", "Marcas"], lista.map((x) => [
+          x.numero,
+          x.marcadorAntes + " → " + x.marcadorDespues,
+          nombrePareja(p, x.ganadorPareja),
+          textoJugada(p, x),
+          nombreJugador(p, x.sacadorId),
+          [x.marcas.break && "Break", x.marcas.oro && "Oro", x.marcas.decisivo && "Decisivo", x.marcas.corregido && "Corregido"]
+            .filter(Boolean).join(", ")
+        ]));
+        if (ultimo.hitoCierre) {
+          if (ultimo.ganadorPareja === "pareja_A") a += 1;
+          else b += 1;
+          h += "<p>Resultado del game: " + a + "-" + b + " en games</p>";
+        } else {
+          h += "<p>Game sin terminar</p>";
+        }
+      });
+    });
+    return h;
+  }
+
+  function informeHTML(partidos, alcance, titulo, opciones) {
     const sel = seleccionar(partidos, Object.assign({ incluirPapelera: false }, alcance)).map((p) => M.reproducirPartido(p));
     if (!sel.length) return "";
     const r = calcularEstadisticas(sel, alcance);
@@ -609,12 +706,96 @@
       ])
     );
 
-    const usadas = ["Victorias y derrotas", "Winners, errores no forzados y errores forzados", "Efectividad",
-      "Puntos ganados al saque (jugador)", "Puntos ganados al resto", "Pocos datos"];
+    h += "<h2>Puntos clave y rachas</h2>" + tabla(
+      ["Jugador", "Winners/errores", "Break a favor", "Break salvados", "Puntos de oro", "Decisivos", "Racha ganados-perdidos"],
+      r.jugadores.map((j) => {
+        const d = E.derivadosJugador(j);
+        return [j.nombre, E.textoRelacion(d.relacionWinnersErrores, "winners", "errores"), E.textoPorcentaje(d.breakFavor),
+          E.textoPorcentaje(d.breakContra), E.textoPorcentaje(d.oro), E.textoPorcentaje(d.decisivos),
+          j.rachaMaxGanada + "-" + j.rachaMaxPerdida];
+      })
+    );
+    h += "<h2>Parejas: saque y resto</h2>" + tabla(
+      ["Pareja", "Puntos", "Al saque", "Al resto"],
+      r.parejas.map((x) => {
+        const d = E.derivadosPareja(x);
+        return [x.nombre, x.puntosGanados + "-" + x.puntosPerdidos, E.textoPorcentaje(d.saque), E.textoPorcentaje(d.resto)];
+      })
+    );
+
+    if (!opciones || opciones.puntoAPunto !== false) {
+      h += '<h2 class="inf-salto">Desarrollo punto a punto</h2>' + sel.map(desarrolloHTML).join("");
+    }
+
     h += "<h2>Cómo se calcula</h2><p>PJ: partidos jugados. V-D: victorias y derrotas. ENF: errores no forzados. EF: errores forzados.</p><ul>" +
-      E.FORMULAS.filter((f) => usadas.includes(f.nombre))
-        .map((f) => "<li><strong>" + esc(f.nombre) + ":</strong> " + esc(f.texto) + "</li>").join("") + "</ul>";
+      E.FORMULAS.map((f) => "<li><strong>" + esc(f.nombre) + ":</strong> " + esc(f.texto) + "</li>").join("") + "</ul>";
     return h;
+  }
+
+  // ---------- Texto liviano para pegar en una IA (no sirve para restaurar) ----------
+  // Evolución de un set: una letra por game ganado (A o B), en orden.
+  function evolucionSet(p, n) {
+    const puntos = p.puntosCalculados.filter((x) => x.set === n);
+    let seq = "";
+    let abierto = null;
+    puntos.forEach((x) => {
+      if (!x.hitoCierre) {
+        abierto = x;
+        return;
+      }
+      abierto = null;
+      const letra = x.ganadorPareja === "pareja_A" ? "A" : "B";
+      if (x.esTieBreak || x.esSuperTieBreak) {
+        // Al cerrar, el motor ya reinició el contador: se calcula desde el marcador previo.
+        const a = x.puntosGameAntes.A + (letra === "A" ? 1 : 0);
+        const b = x.puntosGameAntes.B + (letra === "B" ? 1 : 0);
+        seq += " " + (x.esSuperTieBreak ? "STB" : "TB") + " " + a + "-" + b;
+      } else seq += letra;
+    });
+    if (abierto) seq += " +sin terminar " + abierto.marcadorDespues.replace(/ \((TB|Iguales)\)/, "");
+    const ganadosA = puntos.filter((x) => x.ganadorPareja === "pareja_A").length;
+    return { seq: seq.trim(), puntos: ganadosA + "-" + (puntos.length - ganadosA) };
+  }
+
+  const fraccion = (m) => (m.jugados ? m.ganados + "/" + m.jugados : "-");
+
+  function textoParaIA(partidos, alcance) {
+    const sel = seleccionar(partidos, Object.assign({ incluirPapelera: false }, alcance)).map((p) => M.reproducirPartido(p));
+    if (!sel.length) return "";
+    const lineas = [
+      "PÁDEL, " + sel.length + " partido(s). Resultados en orden A-B. En cada set, las letras dicen qué pareja ganó cada game, en orden."
+    ];
+    sel.forEach((p, i) => {
+      const f = M.fechaHoraLocal(p.fechaHora);
+      lineas.push("");
+      lineas.push("#" + (i + 1) + " " + f.slice(8, 10) + "/" + f.slice(5, 7) + "/" + f.slice(2, 4) +
+        " A:" + nombrePareja(p, "pareja_A") + " vs B:" + nombrePareja(p, "pareja_B"));
+      lineas.push(nombreEstado(p.estado) + ", gana " + (p.ganador ? (p.ganador === "pareja_A" ? "A" : "B") : "nadie"));
+      const sets = new Map(setsConEnCurso(p).map((s) => [s.numero, s]));
+      const numeros = new Set(sets.keys());
+      p.puntosCalculados.forEach((x) => numeros.add(x.set));
+      Array.from(numeros).sort((a, b) => a - b).forEach((n) => {
+        const s = sets.get(n);
+        const ev = evolucionSet(p, n);
+        lineas.push("S" + n + " " + (s ? s.gamesA + "-" + s.gamesB : "0-0") + (s && s.cierreManual ? " (cierre manual)" : "") +
+          " pts " + ev.puntos + (ev.seq ? ": " + ev.seq : ""));
+      });
+    });
+
+    const r = calcularEstadisticas(sel, alcance);
+    lineas.push("");
+    lineas.push("TOTALES. pts, oro = de su pareja (ganados/jugados). saque = puntos ganados cuando sacaba él. " +
+      "win (winners) y enf (errores no forzados) son individuales y solo existen en los puntos clasificados (clasif); s/d = sin datos.");
+    lineas.push("jugador;PJ;pts;win;enf;saque;oro;clasif");
+    r.jugadores.forEach((j) => {
+      const hay = j.clasificadosPartido > 0;
+      lineas.push([
+        j.nombre, j.partidos, j.puntosGanados + "/" + (j.puntosGanados + j.puntosPerdidos),
+        hay ? j.winners : "s/d", hay ? j.erroresNoForzados : "s/d", fraccion(j.saquePropio), fraccion(j.oro),
+        j.clasificadosPartido + "/" + j.puntosPartido
+      ].join(";"));
+    });
+    return lineas.join("\n");
   }
 
   // ---------- Recordatorio de copia ----------
@@ -646,9 +827,11 @@
     csvPuntos,
     csvPartidos,
     csvEstadisticas,
+    csvParejas,
     planificarImportacion,
     resolverImportacion,
     informeHTML,
+    textoParaIA,
     firmaDatos,
     estadoRecordatorio
   };

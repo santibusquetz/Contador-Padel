@@ -50,6 +50,14 @@
         "Puntos ganados por su pareja ÷ puntos en los que su pareja restaba. Se calcula por pareja: la app no registra cuál de los dos jugadores resta."
     },
     {
+      nombre: "% de puntos ganados",
+      texto: "Puntos ganados ÷ (puntos ganados + puntos perdidos)."
+    },
+    {
+      nombre: "Efectividad al saque (pareja)",
+      texto: "Puntos ganados por la pareja ÷ puntos en los que sacaba cualquiera de sus dos jugadores."
+    },
+    {
       nombre: "Puntos de break",
       texto:
         "Punto de break = punto en el que la pareja que resta puede ganar el game. A favor: los de su pareja restando (convertidos = los que ganó). " +

@@ -710,6 +710,90 @@
         assert(false, "Error inesperado en las pruebas de Fase 5", err && (err.stack || String(err)));
       }
 
+      // ===== ESCENARIO OBLIGATORIO 15: exportar todos los anteriores =====
+      try {
+        const X = ExportarPadel;
+        const puntos = (p, w, n) => {
+          for (let i = 0; i < n; i++) p = MotorPadel.registrarPunto(p, { ganadorPareja: w });
+          return p;
+        };
+        const conTB = (meta) =>
+          jugarTieBreakHasta(llevarA6a6(partidoBase({ setPorDefecto: { tieBreak: { puntosMeta: meta } } })), meta, true, "pareja_A");
+        const cerrar = (p, estadoPartido, ganadorPartido) =>
+          MotorPadel.finalizarPartido(p, { estadoPartido, motivo: "otro", ganadorPartido });
+        const manual = (gA, gB) => {
+          let p = partidoBase();
+          for (let i = 0; i < gB; i++) p = ganarGame(ganarGame(p, "pareja_A"), "pareja_B");
+          for (let i = gB; i < gA; i++) p = ganarGame(p, "pareja_A");
+          return MotorPadel.cerrarSetManual(puntos(p, "pareja_B", 2), { ganadorPareja: "pareja_A" });
+        };
+        let completo = partidoBase({ cantidadSets: 3 });
+        for (let g = 0; g < 12; g++) completo = ganarGame(completo, "pareja_A");
+        let dos = conTB(7);
+        dos = MotorPadel.actualizarPuntosTieBreakEnVivo(dos, { puntosMetaTB: 11 }).partido;
+        dos = jugarTieBreakHasta(llevarA6a6(dos), 11, true, "pareja_B");
+        const todos = [
+          conTB(7), conTB(11), conTB(15), conTB(21),
+          puntos(llevarA6a6(partidoBase({ setPorDefecto: { tieBreak: { diferenciaDosPuntos: false } } })), "pareja_A", 7),
+          dos,
+          puntos(partidoBase({ cantidadSets: 1, setPorDefecto: { superTieBreak: { activo: true, puntosMeta: 13 } } }), "pareja_A", 13),
+          manual(4, 3), manual(3, 2),
+          cerrar(puntos(partidoBase(), "pareja_A", 5), "finalizado_anticipadamente", "pareja_A"),
+          cerrar(puntos(partidoBase(), "pareja_A", 5), "abandonado", "pareja_B"),
+          cerrar(puntos(partidoBase(), "pareja_A", 5), "sin_ganador_determinado", null),
+          completo,
+          MotorPadel.reanudarPartido(cerrar(puntos(partidoBase(), "pareja_A", 6), "interrumpido", null))
+        ];
+        const foto = (p) =>
+          JSON.stringify([
+            p.estado, p.ganador, p.motivoCierre,
+            p.sets.map((s) => [s.gamesA, s.gamesB, s.ganador, s.cierreManual]),
+            p.puntosCalculados, p.marcador
+          ]);
+        const textos = X.construirLotesJSON(todos, { porLote: 3 });
+        const plan = X.planificarImportacion(textos, []);
+        const iguales = todos.filter((p) => plan.nuevos.some((q) => q.id === p.id && foto(q) === foto(p))).length;
+        assert(iguales === todos.length && plan.errores.length === 0, "15a. Exportar a JSON, importar y comparar los 14 escenarios: coinciden punto por punto", iguales + " de " + todos.length);
+
+        const totalPuntos = todos.reduce((n, p) => n + p.puntosCalculados.length, 0);
+        const filasPuntos = X.csvPuntos(todos).split("\n");
+        const filasHistorial = X.csvPartidos(todos).split("\n");
+        const jug = X.csvEstadisticas(todos, { tipo: "todo" }).split("\n").map((f) => f.split(";"));
+        const par = X.csvParejas(todos, { tipo: "todo" }).split("\n").map((f) => f.split(";"));
+        const anchoOk = [jug, par].every((t) => t.every((f) => f.length === t[0].length));
+        assert(filasPuntos.length === totalPuntos + 1 && filasHistorial.length === todos.length + 1 && jug.length === 5 && par.length === 3 && anchoOk, "15b. Exportar a CSV: puntos, historial, jugadores y parejas completos", JSON.stringify([filasPuntos.length - 1, totalPuntos, filasHistorial.length - 1, jug.length - 1, par.length - 1]));
+
+        const informe = X.informeHTML(todos, { tipo: "todo" });
+        const filasInforme = (informe.match(/ → /g) || []).length;
+        assert(filasInforme === totalPuntos && informe.includes("Cierre manual") && informe.includes("Game sin terminar") && informe.includes("Resultado del game"), "15c. El informe trae todos los puntos por set y game, con cierres manuales", filasInforme + " de " + totalPuntos);
+
+        const pt = JSON.parse(textos[0]).partidos[0].puntos[0];
+        assert((pt.ganadorEstaba === "al saque" || pt.ganadorEstaba === "al resto") && Boolean(pt.parejaSacadora), "15d. Cada punto exportado indica saque o resto", pt.ganadorEstaba);
+      } catch (err) {
+        assert(false, "Error inesperado en el escenario 15", err && (err.stack || String(err)));
+      }
+
+      // ===== COPIAR PARA IA =====
+      try {
+        const X = ExportarPadel;
+        let p = partidoBase();
+        p = MotorPadel.registrarPunto(p, { ganadorPareja: "pareja_B" });
+        p = MotorPadel.deshacerUltimoEvento(p);
+        p = MotorPadel.registrarPunto(p, { ganadorPareja: "pareja_A", jugadorId: "santi", tipoJugada: "winner" });
+        for (let i = 0; i < 3; i++) p = MotorPadel.registrarPunto(p, { ganadorPareja: "pareja_A" });
+        p = ganarGame(p, "pareja_B");
+        p = MotorPadel.registrarPunto(p, { ganadorPareja: "pareja_A" });
+        const t = X.textoParaIA([p], { tipo: "todo" });
+        assert(t.includes("S1 1-1 pts 5-4: AB +sin terminar 15-0") && t.includes("Santi;1;5/9;1;0;"), "IA-1. Resumen con evolución por set y totales; lo deshecho no aparece", t);
+        assert(!t.includes(p.id) && !t.includes("ev_") && !t.includes("jug_"), "IA-2. Sin identificadores internos ni historial técnico", "ok");
+        const conTB = X.textoParaIA([jugarTieBreakHasta(llevarA6a6(partidoBase()), 7, true, "pareja_A")], { tipo: "todo" });
+        assert(conTB.includes("ABABABABABAB TB 7-5"), "IA-4. El tie-break muestra su resultado real", conTB);
+        const rapido = X.textoParaIA([ganarGame(partidoBase(), "pareja_A")], { tipo: "todo" });
+        assert(rapido.includes(";s/d;s/d;"), "IA-3. Sin puntos clasificados no muestra ceros de winners ni errores", "ok");
+      } catch (err) {
+        assert(false, "Error inesperado en Copiar para IA", err && (err.stack || String(err)));
+      }
+
       const totalOk = resultados.filter((r) => r.ok).length;
       const totalFail = resultados.filter((r) => !r.ok).length;
 

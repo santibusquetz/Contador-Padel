@@ -497,6 +497,9 @@ input[type="file"] {
 
 .informe h1 { font-size: 1.3rem; }
 .informe h2 { font-size: 1.05rem; margin-bottom: 6px; }
+.informe h3 { font-size: 0.95rem; margin: 16px 0 4px; }
+.informe h4 { font-size: 0.9rem; margin: 10px 0 4px; }
+.informe p { margin: 6px 0; }
 
 .inf-tabla {
   overflow-x: auto;
@@ -538,6 +541,16 @@ input[type="file"] {
 
   .inf-tabla {
     overflow: visible;
+  }
+
+  .inf-salto {
+    break-before: page;
+  }
+
+  .informe h3,
+  .informe h4,
+  .informe p {
+    break-after: avoid;
   }
 
   .inf-tabla tr {

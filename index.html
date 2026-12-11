@@ -500,7 +500,7 @@
     <section id="pantalla-exportar" class="pantalla" style="display:none;">
       <div class="tarjeta">
         <h2>Exportar</h2>
-        <p class="muted">El JSON sirve como copia de seguridad y se puede volver a importar. El CSV es para planillas y no restaura nada.</p>
+        <p class="muted">El JSON sirve como copia de seguridad y se puede volver a importar. El CSV es para planillas y no restaura nada. “Copiar para IA” es un resumen corto para analizar: tampoco sirve como copia.</p>
         <div class="fila-grid">
           <div class="campo">
             <label for="expAlcanceSelect">Qué exportar</label>
@@ -531,15 +531,18 @@
             <label for="expCsvSelect">Contenido del CSV</label>
             <select id="expCsvSelect">
               <option value="puntos">Punto por punto</option>
-              <option value="partidos">Un renglón por partido</option>
+              <option value="partidos">Historial (un renglón por partido)</option>
               <option value="estadisticas">Estadísticas por jugador</option>
+              <option value="parejas">Estadísticas por pareja</option>
             </select>
           </div>
         </div>
         <label class="casilla"><input type="checkbox" id="expLotesCheck" checked /> Dividir en lotes de 3 partidos</label>
+        <label class="casilla"><input type="checkbox" id="infPuntosCheck" checked /> Informe con punto a punto</label>
         <p id="expConteo" class="muted"></p>
         <div class="controles-secundarios">
           <button type="button" id="btnExpJSON" class="btn btn-primario">Generar JSON</button>
+          <button type="button" id="btnCopiarIA" class="btn btn-primario" aria-live="polite">Copiar para IA</button>
           <button type="button" id="btnExpCSV" class="btn">Generar CSV</button>
           <button type="button" id="btnExpInforme" class="btn">Ver informe (PDF)</button>
         </div>

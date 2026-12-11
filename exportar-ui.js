@@ -203,9 +203,11 @@
     if (!sel.length) return avisarVacio();
     const contenido = $("expCsvSelect").value;
     const base = "padel-" + contenido + "-" + alcance.tipo + "-" + hoy();
-    if (contenido === "estadisticas") {
+    if (contenido === "estadisticas" || contenido === "parejas") {
       // Las estadísticas se calculan sobre toda la selección: no se dividen.
-      mostrarArchivos([{ nombre: base + ".csv", texto: X.csvEstadisticas(sel, alcance), tipo: "text/csv", detalle: "Una fila por jugador" }]);
+      const porPareja = contenido === "parejas";
+      const texto = (porPareja ? X.csvParejas : X.csvEstadisticas)(sel, alcance);
+      mostrarArchivos([{ nombre: base + ".csv", texto, tipo: "text/csv", detalle: "Una fila por " + (porPareja ? "pareja" : "jugador") }]);
       return;
     }
     const fn = contenido === "partidos" ? X.csvPartidos : X.csvPuntos;
@@ -226,12 +228,31 @@
       const sel = $("expJugadorSelect");
       if (sel.selectedIndex >= 0) titulo += " — " + sel.options[sel.selectedIndex].textContent;
     }
-    const html = X.informeHTML(app.partidos(), alcance, titulo);
+    const html = X.informeHTML(app.partidos(), alcance, titulo, { puntoAPunto: $("infPuntosCheck").checked });
     if (!html) return avisarVacio();
     $("informeVista").innerHTML = html;
     $("areaImpresion").innerHTML = html;
     $("informeBox").style.display = "block";
     $("informeBox").scrollIntoView({ behavior: "smooth" });
+  }
+
+  let relojBotonIA = null;
+
+  async function copiarParaIA() {
+    limpiarResultados();
+    const texto = X.textoParaIA(app.partidos(), alcanceElegido());
+    if (!texto) return avisarVacio();
+    const boton = $("btnCopiarIA");
+    const ok = await copiar(texto);
+    clearTimeout(relojBotonIA);
+    boton.textContent = ok ? "¡Copiado!" : "Copiar para IA";
+    if (ok) {
+      relojBotonIA = setTimeout(() => {
+        boton.textContent = "Copiar para IA";
+      }, 2000);
+    } else {
+      $("expResultados").innerHTML = '<p class="muted">No se pudo copiar solo: usá el cuadro de abajo.</p>';
+    }
   }
 
   // ---------- Importar ----------
@@ -315,9 +336,10 @@
 
   function iniciar(funciones) {
     app = funciones;
-    ["expAlcanceSelect", "expPartidoSelect", "expJugadorSelect", "expDesde", "expHasta", "expLotesCheck", "expCsvSelect"]
+    ["expAlcanceSelect", "expPartidoSelect", "expJugadorSelect", "expDesde", "expHasta", "expLotesCheck", "expCsvSelect", "infPuntosCheck"]
       .forEach((id) => $(id).addEventListener("change", actualizarCamposAlcance));
     $("btnExpJSON").addEventListener("click", generarJSON);
+    $("btnCopiarIA").addEventListener("click", copiarParaIA);
     $("btnExpCSV").addEventListener("click", generarCSV);
     $("btnExpInforme").addEventListener("click", verInforme);
     $("btnImprimir").addEventListener("click", () => window.print());
